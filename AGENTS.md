@@ -113,8 +113,13 @@ in the repository.
    over OIDC. Provenance is generated automatically.
 5. After a successful publish the same workflow creates a GitHub Release for the tag with
    `--generate-notes` (it leaves an existing Release untouched, so a manual one is never overwritten).
-   Edit the generated Release afterwards to add the bilingual summary from the CHANGELOG. The job
-   needs `contents: write` for this step.
+   Replace the generated notes with a summary written from
+   [`.github/release-notes-template.md`](./.github/release-notes-template.md): Chinese block first,
+   `---`, then the English block. The job needs `contents: write` for this step.
+
+   ```sh
+   gh release edit vX.Y.Z --notes-file path/to/notes.md
+   ```
 
 Manual publishing still works (`npm publish --otp=…`), but **granular access tokens with bypass-2FA
 no longer publish**; npm is retiring that path (target January 2027) in favour of trusted publishing.
@@ -140,8 +145,16 @@ no longer publish**; npm is retiring that path (target January 2027) in favour o
 
 ## Documentation
 
-- Keep all documents **bilingual**: `X.md` (Simplified Chinese, default) + `X.en.md` (English).
-- Link the two files to each other at the top and keep the content aligned.
+- Keep single-language documents **bilingual as two files**: `X.md` (Simplified Chinese, default) +
+  `X.en.md` (English). Link the two files to each other at the top and keep the content aligned.
+- **When one artifact must carry both languages** (GitHub Release notes, issue replies, announcements),
+  never alternate Chinese and English line by line. Split it into language blocks:
+  - `## 简体中文` first, then `---`, then `## English`;
+  - section headings in the matching language (`### 变更` / `### Changed`, `### 升级` / `### Upgrade`);
+  - list several values (models, amounts) as a nested bullet list instead of one long sentence;
+  - write money as `$Go / $Go Plus` with one space on each side of the slash;
+  - finish with `**Full Changelog**: <compare link>`.
+- Release notes must follow [`.github/release-notes-template.md`](./.github/release-notes-template.md).
 - Link external references and keep original identifiers (provider IDs, endpoint paths) untranslated.
 
 ## Links
