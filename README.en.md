@@ -27,7 +27,7 @@ Monthly                         60%
 ███████████████████░░░░░░░░░░░░░░░░░
 ↻ 7d 14h
 
-deepseek-v4.1-flash         $80/$160
+deepseek-v4.1-flash        $100/$200
 ```
 
 ## Features
@@ -36,7 +36,7 @@ deepseek-v4.1-flash         $80/$160
 - **Three windows**: rolling 5 hours / weekly / monthly, with percentage, bar and reset countdown.
 - **Green / yellow / red**: < 50% green, 50–79% yellow, ≥ 80% red (thresholds live in `core.ts`).
 - **Spend display**: ClinePass shows `used / limit` (caps read live from `/users/me/plan`, $10 / $25 / $50);
-  OpenCode Go shows percentages only, with the selected model's allowance (e.g. `$80/$160`) noted at the bottom
+  OpenCode Go shows percentages only, with the selected model's allowance (e.g. `$100/$200`) noted at the bottom
   as a reference.
 - **Collapsible**: click the title row to collapse to a single line; the state is persisted.
 - **Unobtrusive**: nothing is rendered for any other provider, so it never takes up space.

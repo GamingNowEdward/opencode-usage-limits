@@ -65,7 +65,7 @@ sources, `preview.mjs` and `scripts/` stay in the repository only.
 | Partial readings | Fewer than `WINDOW_COUNT` windows renders `partial data · N/3` instead of silently dropping rows |
 | ClinePass caps | Read live from `/users/me/plan` (`inferenceCapThreshold`); cached for 6h; never fails the usage fetch |
 | Cap unit | Caps and `costUsd` share a unit: **1 unit = 1e-8 USD** (`CLINE_CAP_UNIT_USD`), calibrated against live data |
-| OpenCode Go allowance | Per-model monthly allowances live in `GO_MODEL_ALLOWANCE` (from the official table at opencode.ai/zh/go). Shown as a **reference line only** — never converted into spend: the usage API reports percentages with no model context, and a mixed-model month does not map onto any single model's figure |
+| OpenCode Go allowance | Per-model monthly allowances live in `GO_MODEL_ALLOWANCE` (from the official table at opencode.ai/v2/docs/console/go/). Shown as a **reference line only** — never converted into spend: the usage API reports percentages with no model context, and a mixed-model month does not map onto any single model's figure |
 | Limit overrides | `options.limits.<providerID>` is only a fallback for ClinePass when the plan read fails; OpenCode Go no longer takes dollar budgets |
 | Credentials | `extractKey` accepts one credential object or an array (multiple accounts); `keyFromCredentials` picks the active entry for a provider and falls back to the first match |
 | Transient failures | 429 / 5xx / network failures back off (double, capped at 5 min) and show `retry in Ns`; auth and shape errors do not |

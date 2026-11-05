@@ -4,6 +4,21 @@
 
 [简体中文](./CHANGELOG.md) · [English](./CHANGELOG.en.md)
 
+## 0.3.3 - 2026-11-05
+
+### 变更
+
+- **Go 额度表同步官方 2026-11 版**（[官方表](https://opencode.ai/v2/docs/console/go/)）：
+  **DeepSeek V4.1 Flash 月度额度 $80 → $100**（Go Plus $160 → $200），这是本次唯一的金额上调。
+- **新增 6 个模型**：`gemini-4-argon`（$30/$120）、`kimi-k3.1-pro`（$15/$60）、
+  `minimax-m3.1-flash`（$20/$80）、`hy4`（$60/$240）、`beam-free` 与 `iceman-contributor-free`（免费）。
+- **`step-5-preview-free` 修正为 `step-5-preview`**：该模型已转为付费（$15/$60），原先按免费显示 `∞` 有误。
+- **移除 6 个官方已下架模型**：`grok-4.6`、`space-bunny`、`minimax-m2.7`、`deepseek-v4-flash`、
+  `deepseek-v4-flash-vision-exp`、`longcat-2.5-preview-free`。未收录模型继续显示 `—`。
+- 额度表改为**按模型 ID 升序**排列，便于与官方表逐条对照；注释中的出处链接更新为
+  `https://opencode.ai/v2/docs/console/go/`。
+- Go Teams 档（每个模型比 Go 高 $5）不纳入参考行，参考行仍显示 `$Go/$Go Plus`。
+
 ## 0.3.2 - 2026-11-05
 
 ### 修复

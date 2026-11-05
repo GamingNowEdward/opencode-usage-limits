@@ -53,45 +53,48 @@ export type PlanTier = "go" | "plus"
 
 /**
  * Monthly allowance per OpenCode Go model, by plan tier, taken from the
- * official usage table at https://opencode.ai/zh/go.
+ * official usage table at https://opencode.ai/v2/docs/console/go/ (Usage limits,
+ * Go / Go Plus columns; Go Teams is Go + $5 per model and is not tracked here).
  *
  * Reference only: it is displayed as "how expensive is this model", never used
  * to derive spend. The usage API reports percentages and says nothing about
  * which model an allowance belongs to, so converting a percentage into dollars
  * would be guesswork.
+ *
+ * Sorted by model ID so the table can be diffed against the docs page.
  */
 export const GO_MODEL_ALLOWANCE: Record<string, Record<PlanTier, number> | "free"> = {
-  "kimi-k3": { go: 15, plus: 60 },
-  "qwen3.8-max": { go: 15, plus: 60 },
-  "grok-4.7": { go: 15, plus: 60 },
-  "grok-4.6": { go: 15, plus: 60 },
-  "glm-5.3": { go: 15, plus: 120 },
-  "glm-5.2": { go: 60, plus: 180 },
-  "deepseek-v4-pro": { go: 15, plus: 60 },
-  "kimi-k2.7-code": { go: 60, plus: 180 },
-  "hy4-preview": { go: 30, plus: 120 },
-  "gpt-5.6-luna": { go: 15, plus: 60 },
-  "space-bunny": { go: 30, plus: 120 },
-  "minimax-m3": { go: 60, plus: 180 },
-  "mimo-v2.6-pro": { go: 15, plus: 60 },
-  "mimo-v2.5-pro": { go: 15, plus: 60 },
-  "minimax-m2.7": { go: 60, plus: 240 },
+  "beam-free": "free",
   "claude-haiku-5-5": { go: 15, plus: 60 },
-  "gpt-6-luna": { go: 15, plus: 60 },
-  "qwen3.7-plus": { go: 60, plus: 180 },
-  hy3: { go: 60, plus: 240 },
-  "qwen3.8-flash": { go: 30, plus: 90 },
+  "deepseek-v4-pro": { go: 15, plus: 60 },
+  "deepseek-v4.1-flash": { go: 100, plus: 200 },
+  "gemini-4-argon": { go: 30, plus: 120 },
+  "glm-5.2": { go: 60, plus: 180 },
+  "glm-5.3": { go: 15, plus: 120 },
   "glm-5.3-flash": { go: 60, plus: 180 },
-  "deepseek-v4-flash-vision-exp": { go: 15, plus: 60 },
+  "gpt-5.6-luna": { go: 15, plus: 60 },
+  "gpt-6-luna": { go: 15, plus: 60 },
+  "grok-4.7": { go: 15, plus: 60 },
+  hy3: { go: 60, plus: 240 },
+  hy4: { go: 60, plus: 240 },
+  "hy4-preview": { go: 30, plus: 120 },
+  "iceman-contributor-free": "free",
+  "kimi-k2.7-code": { go: 60, plus: 180 },
+  "kimi-k3": { go: 15, plus: 60 },
+  "kimi-k3.1-pro": { go: 15, plus: 60 },
   "longcat-2.0": { go: 60, plus: 240 },
-  "deepseek-v4-flash": { go: 30, plus: 120 },
-  "mimo-v2.6-flash": { go: 60, plus: 120 },
   "mimo-v2.5": { go: 60, plus: 120 },
-  "deepseek-v4.1-flash": { go: 80, plus: 160 },
-  "muse-spark-1.3-contributor": { go: 60, plus: 120 },
+  "mimo-v2.5-pro": { go: 15, plus: 60 },
+  "mimo-v2.6-flash": { go: 60, plus: 120 },
+  "mimo-v2.6-pro": { go: 15, plus: 60 },
+  "minimax-m3": { go: 60, plus: 180 },
+  "minimax-m3.1-flash": { go: 20, plus: 80 },
   "muse-spark-1.2-contributor": { go: 60, plus: 120 },
-  "longcat-2.5-preview-free": "free",
-  "step-5-preview-free": "free",
+  "muse-spark-1.3-contributor": { go: 60, plus: 120 },
+  "qwen3.7-plus": { go: 60, plus: 180 },
+  "qwen3.8-flash": { go: 30, plus: 90 },
+  "qwen3.8-max": { go: 15, plus: 60 },
+  "step-5-preview": { go: 15, plus: 60 },
 }
 
 /** Allowance of an OpenCode Go model, or undefined when it is not in the table. */

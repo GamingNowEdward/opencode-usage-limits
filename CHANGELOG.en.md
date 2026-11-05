@@ -6,6 +6,23 @@ All notable changes to `usage-limits` are documented here. The format is based o
 
 [简体中文](./CHANGELOG.md) · [English](./CHANGELOG.en.md)
 
+## 0.3.3 - 2026-11-05
+
+### Changed
+
+- **Go allowance table synced with the official 2026-11 table**
+  ([docs](https://opencode.ai/v2/docs/console/go/)): **DeepSeek V4.1 Flash is now $100/month**
+  (Go Plus $200, up from $80/$160) — the only price change in this release.
+- **Six models added**: `gemini-4-argon` ($30/$120), `kimi-k3.1-pro` ($15/$60),
+  `minimax-m3.1-flash` ($20/$80), `hy4` ($60/$240), plus `beam-free` and `iceman-contributor-free` (free).
+- **`step-5-preview-free` corrected to `step-5-preview`**: the model is paid now ($15/$60), so showing `∞`
+  was wrong.
+- **Six delisted models removed**: `grok-4.6`, `space-bunny`, `minimax-m2.7`, `deepseek-v4-flash`,
+  `deepseek-v4-flash-vision-exp`, `longcat-2.5-preview-free`. Unknown models keep rendering `—`.
+- The table is now **sorted by model ID** so it can be diffed against the docs page; the source link in
+  the comment points at `https://opencode.ai/v2/docs/console/go/`.
+- Go Teams (Go + $5 per model) is not part of the reference line, which keeps showing `$Go/$Go Plus`.
+
 ## 0.3.2 - 2026-11-05
 
 ### Fixed

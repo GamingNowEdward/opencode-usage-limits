@@ -33,67 +33,36 @@ var PROVIDERS = {
   }
 };
 var GO_MODEL_ALLOWANCE = {
-  "kimi-k3": {
+  "beam-free": "free",
+  "claude-haiku-5-5": {
     go: 15,
     plus: 60
   },
-  "qwen3.8-max": {
+  "deepseek-v4-pro": {
     go: 15,
     plus: 60
   },
-  "grok-4.7": {
-    go: 15,
-    plus: 60
+  "deepseek-v4.1-flash": {
+    go: 100,
+    plus: 200
   },
-  "grok-4.6": {
-    go: 15,
-    plus: 60
-  },
-  "glm-5.3": {
-    go: 15,
+  "gemini-4-argon": {
+    go: 30,
     plus: 120
   },
   "glm-5.2": {
     go: 60,
     plus: 180
   },
-  "deepseek-v4-pro": {
+  "glm-5.3": {
     go: 15,
-    plus: 60
+    plus: 120
   },
-  "kimi-k2.7-code": {
+  "glm-5.3-flash": {
     go: 60,
     plus: 180
-  },
-  "hy4-preview": {
-    go: 30,
-    plus: 120
   },
   "gpt-5.6-luna": {
-    go: 15,
-    plus: 60
-  },
-  "space-bunny": {
-    go: 30,
-    plus: 120
-  },
-  "minimax-m3": {
-    go: 60,
-    plus: 180
-  },
-  "mimo-v2.6-pro": {
-    go: 15,
-    plus: 60
-  },
-  "mimo-v2.5-pro": {
-    go: 15,
-    plus: 60
-  },
-  "minimax-m2.7": {
-    go: 60,
-    plus: 240
-  },
-  "claude-haiku-5-5": {
     go: 15,
     plus: 60
   },
@@ -101,23 +70,32 @@ var GO_MODEL_ALLOWANCE = {
     go: 15,
     plus: 60
   },
-  "qwen3.7-plus": {
-    go: 60,
-    plus: 180
+  "grok-4.7": {
+    go: 15,
+    plus: 60
   },
   hy3: {
     go: 60,
     plus: 240
   },
-  "qwen3.8-flash": {
-    go: 30,
-    plus: 90
+  hy4: {
+    go: 60,
+    plus: 240
   },
-  "glm-5.3-flash": {
+  "hy4-preview": {
+    go: 30,
+    plus: 120
+  },
+  "iceman-contributor-free": "free",
+  "kimi-k2.7-code": {
     go: 60,
     plus: 180
   },
-  "deepseek-v4-flash-vision-exp": {
+  "kimi-k3": {
+    go: 15,
+    plus: 60
+  },
+  "kimi-k3.1-pro": {
     go: 15,
     plus: 60
   },
@@ -125,32 +103,54 @@ var GO_MODEL_ALLOWANCE = {
     go: 60,
     plus: 240
   },
-  "deepseek-v4-flash": {
-    go: 30,
+  "mimo-v2.5": {
+    go: 60,
     plus: 120
+  },
+  "mimo-v2.5-pro": {
+    go: 15,
+    plus: 60
   },
   "mimo-v2.6-flash": {
     go: 60,
     plus: 120
   },
-  "mimo-v2.5": {
-    go: 60,
-    plus: 120
+  "mimo-v2.6-pro": {
+    go: 15,
+    plus: 60
   },
-  "deepseek-v4.1-flash": {
-    go: 80,
-    plus: 160
-  },
-  "muse-spark-1.3-contributor": {
+  "minimax-m3": {
     go: 60,
-    plus: 120
+    plus: 180
+  },
+  "minimax-m3.1-flash": {
+    go: 20,
+    plus: 80
   },
   "muse-spark-1.2-contributor": {
     go: 60,
     plus: 120
   },
-  "longcat-2.5-preview-free": "free",
-  "step-5-preview-free": "free"
+  "muse-spark-1.3-contributor": {
+    go: 60,
+    plus: 120
+  },
+  "qwen3.7-plus": {
+    go: 60,
+    plus: 180
+  },
+  "qwen3.8-flash": {
+    go: 30,
+    plus: 90
+  },
+  "qwen3.8-max": {
+    go: 15,
+    plus: 60
+  },
+  "step-5-preview": {
+    go: 15,
+    plus: 60
+  }
 };
 function modelAllowance(modelID) {
   if (!modelID) return void 0;
