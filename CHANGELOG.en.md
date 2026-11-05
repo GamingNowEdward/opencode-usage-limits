@@ -6,6 +6,34 @@ All notable changes to `usage-limits` are documented here. The format is based o
 
 [简体中文](./CHANGELOG.md) · [English](./CHANGELOG.en.md)
 
+## 0.3.2 - 2026-11-05
+
+### Fixed
+
+- **The plugin failed to load entirely when installed from npm**
+  ([#2](https://github.com/GamingNowEdward/opencode-usage-limits/issues/2)): 0.3.1 shipped raw `.tsx`
+  source, but OpenCode only runs its own Solid Babel transform on plugin files that live **outside**
+  `node_modules`. In an npm-installed plugin directory the source is transpiled by Bun alone, which
+  injects an `@opentui/solid/jsx-dev-runtime` import from the `@jsxImportSource` pragma. That injection
+  happens *after* the host rewrote the source imports, so it falls back to Bun's native resolution —
+  and `@opentui/solid` is an optional peer that npm never installs. The result was a `stage=load`
+  failure: no sidebar block and no entry in the plugin list. The package now ships **compiled output**:
+  `tui.tsx` is compiled with `babel-preset-solid { generate: "universal", moduleName: "@opentui/solid" }`
+  and bundled into `dist/tui.js`, which `exports["./tui"]` points at. The artifact only contains explicit
+  `@opentui/solid` / `solid-js` / `@opencode/plugin/tui` imports, which the host rewrites to its own runtime.
+
+### Changed
+
+- Added `scripts/build.mjs` (`npm run build`; `npm run dev` watches), run automatically before publishing
+  through `prepack`.
+- The published package no longer contains `tui.tsx` / `tui.ts` / `core.ts`, only `dist/tui.js` and
+  `index.ts`. The `.tsx` source stays in the repository for local development.
+
+### Thanks
+
+- Thanks to [@third774](https://github.com/third774) for reporting the problem, pinpointing the injected
+  JSX runtime path, and verifying the compiled-output approach — 0.3.2 adopts that option.
+
 ## 0.3.1 - 2026-10-26
 
 ### Fixed

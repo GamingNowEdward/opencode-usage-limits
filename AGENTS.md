@@ -9,17 +9,24 @@ selected model (5-hour / weekly / monthly) in the right sidebar, using each prov
 usage endpoint.
 
 - Supported providers: `opencode-go`, `cline-pass`
-- Shape: CLI/TUI plugin (`@opencode/plugin/tui`), Solid JSX
-- No build step: OpenCode's runtime (Bun) transpiles `.ts` / `.tsx` directly
+- Shape: CLI/TUI plugin (`@opencode/plugin/tui`), Solid JSX source compiled to `dist/tui.js`
+- **The published entry is compiled.** OpenCode only applies its Solid Babel transform to plugin files
+  outside `node_modules`; an npm-installed `.tsx` would be transpiled by Bun alone and fail to resolve
+  the injected `@opentui/solid/jsx-dev-runtime` (issue #2). `dist/tui.js` is committed and published, and
+  `exports["./tui"]` points at it.
 
 ## Layout
 
 ```
 usage-limits/
 ├─ tui.tsx        TUI plugin: slot registration, collapse, rendering, polling
-├─ tui.ts         Discovery entrypoint, re-exports tui.tsx (for the tui.ts name)
+├─ tui.ts         Local discovery entrypoint, re-exports tui.tsx (repo only, not published)
 ├─ index.ts       Server entrypoint (no-op) so either discovery path resolves
 ├─ core.ts        Pure logic: auth, API client, formatting, thresholds (no JSX)
+├─ scripts/
+│  └─ build.mjs   Compiles + bundles tui.tsx into dist/tui.js
+├─ dist/
+│  └─ tui.js      Built artifact; published as exports["./tui"] and committed to git
 ├─ preview.mjs    Offline preview: real key, real API, ANSI output
 ├─ package.json   exports map
 ├─ AGENTS.md      This file
@@ -30,10 +37,18 @@ usage-limits/
 └─ LICENSE        MIT
 ```
 
+Published files: `index.ts`, `dist/tui.js`, the READMEs, the CHANGELOGs and `LICENSE`. The `.tsx`
+sources, `preview.mjs` and `scripts/` stay in the repository only.
+
 ## Technical constraints
 
-- **Do not introduce a build tool.** Files are loaded as source by OpenCode; confirm the runtime
-  already provides anything you add.
+- **The build step is mandatory and deliberately narrow.** `scripts/build.mjs` runs
+  `babel-preset-solid { generate: "universal", moduleName: "@opentui/solid" }` over `tui.tsx`, then bundles
+  with esbuild. Do not replace it with `esbuild --jsx=automatic`, and do not inline `solid-js` /
+  `@opentui/solid` / `@opencode/plugin/tui` into the bundle: the host rewrites those *source-level*
+  specifiers to its own runtime copies, and a second Solid instance breaks rendering.
+- **Never publish `.tsx` again.** Files inside `node_modules` do not get the host's Solid transform, so any
+  JSX in the published entry reintroduces issue #2. Run `npm run build` and commit `dist/tui.js`.
 - **Do not use `@opencode-ai/plugin` (V1).** V2 uses `@opencode/plugin`.
 - Stick to conservative `<box>` / `<text>` in the render layer. `<box>` supports `backgroundColor`,
   `flexGrow`, `onMouseUp`, and more; colours come from `context.theme` (`ResolvedTheme`).
@@ -64,14 +79,13 @@ usage-limits/
 ## Commands
 
 ```powershell
+# Build the published bundle (also runs automatically on `npm pack` / `npm publish`)
+npm run build
+npm run dev          # rebuild on save
+
 # Offline preview (real key, real endpoint, coloured output)
 node preview.mjs
 node preview.mjs cline-pass
-
-# Transpile / syntax check
-npx --yes esbuild tui.tsx --bundle --platform=node --format=esm --jsx=automatic `
-  --external:@opencode/plugin/tui --external:solid-js --external:@opentui/solid `
-  --outfile=$env:TEMP\ul-check.js
 
 # Config hot reload (local plugin edits may need a TUI restart)
 opencode service restart
@@ -86,16 +100,18 @@ in the repository.
 
 1. Bump `version` in `package.json` and turn the CHANGELOG's current section into a new dated one
    (`CHANGELOG.md` **and** `CHANGELOG.en.md`).
-2. Commit, then tag and push:
+2. Run `npm run build` and commit `dist/tui.js` with the release commit — `prepack` rebuilds it during
+   `npm publish`, and the workflow fails if the committed artifact is stale.
+3. Commit, then tag and push:
 
    ```sh
    git tag vX.Y.Z
    git push origin main --tags
    ```
 
-3. `.github/workflows/publish.yml` checks the tag against `package.json`, then runs `npm publish`
+4. `.github/workflows/publish.yml` checks the tag against `package.json`, then runs `npm publish`
    over OIDC. Provenance is generated automatically.
-4. After a successful publish the same workflow creates a GitHub Release for the tag with
+5. After a successful publish the same workflow creates a GitHub Release for the tag with
    `--generate-notes` (it leaves an existing Release untouched, so a manual one is never overwritten).
    Edit the generated Release afterwards to add the bilingual summary from the CHANGELOG. The job
    needs `contents: write` for this step.
@@ -105,17 +121,22 @@ no longer publish**; npm is retiring that path (target January 2027) in favour o
 
 ## Change notes
 
-- **Saving a plugin file hot reloads it.** OpenCode watches the local plugin path configured in
-  `cli.json`: saving `tui.tsx` / `core.ts` triggers a `plugin reconciliation` and reloads the module,
+- **The entrypoint a consumer loads is `dist/tui.js`, not `tui.tsx`.** The host resolves `<pkg>/tui`
+  through `exports`, so a source edit has no effect until the bundle is rebuilt. During local development
+  run `npm run dev`; the rebuilt `dist/tui.js` is the file the host watches.
+- Saving the **bundle** hot reloads the plugin. OpenCode watches the local plugin path configured in
+  `cli.json`: a change to `dist/tui.js` triggers a `plugin reconciliation` and reloads the module,
   so **no TUI restart is needed**. Verified against `~/.local/share/opencode/log/opencode.log`
   (file mtime matches the reconciliation timestamp to the second).
 - Touching `cli.json` is *not* what triggers a reload; the plugin file save itself does.
-- A TUI restart is only needed when the **module graph** changes (adding or removing an imported
-  file) or when a host API changes.
+- A TUI restart is only needed when the **module graph changes** (adding a new import to `tui.tsx` is fine —
+  esbuild inlines it — but a change to the `external` list in `scripts/build.mjs` is not) or when a host
+  API changes.
 - Reloading re-runs `setup()`, so it also refetches usage on every save; module-level caches (e.g.
   the ClinePass cap cache) are cleared by a reload.
 - When changing an API field or the provider list, update `PROVIDERS` in `core.ts` and both READMEs.
-- Every behaviour change must be recorded in **both** `CHANGELOG.md` and `CHANGELOG.en.md`.
+- Every behaviour change must be recorded in **both** `CHANGELOG.md` and `CHANGELOG.en.md`, and the
+  rebuilt `dist/tui.js` must be committed in the same change.
 
 ## Documentation
 

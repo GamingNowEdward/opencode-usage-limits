@@ -1,6 +1,6 @@
 {
   "name": "opencode-usage-limits",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Show OpenCode Go and ClinePass subscription usage (5-hour / weekly / monthly) in the OpenCode TUI sidebar.",
   "license": "MIT",
@@ -26,19 +26,22 @@
   "exports": {
     ".": "./index.ts",
     "./server": "./index.ts",
-    "./tui": "./tui.tsx"
+    "./tui": "./dist/tui.js"
   },
   "files": [
     "index.ts",
-    "tui.ts",
-    "tui.tsx",
-    "core.ts",
+    "dist/tui.js",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
     "CHANGELOG.en.md",
     "LICENSE"
   ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "prepack": "npm run build"
+  },
   "peerDependencies": {
     "@opencode/plugin": ">=2.0.0",
     "@opentui/core": ">=0.4.5",
@@ -46,12 +49,24 @@
     "solid-js": ">=1.9.0"
   },
   "peerDependenciesMeta": {
-    "@opencode/plugin": { "optional": true },
-    "@opentui/core": { "optional": true },
-    "@opentui/solid": { "optional": true }
+    "@opencode/plugin": {
+      "optional": true
+    },
+    "@opentui/core": {
+      "optional": true
+    },
+    "@opentui/solid": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.13",
+    "@babel/preset-typescript": "^7.29.7",
+    "babel-preset-solid": "^1.9.16",
+    "esbuild": "^0.28.2"
   }
 }

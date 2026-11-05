@@ -4,6 +4,30 @@
 
 [简体中文](./CHANGELOG.md) · [English](./CHANGELOG.en.md)
 
+## 0.3.2 - 2026-11-05
+
+### 修复
+
+- **npm 安装后插件完全无法加载**（[#2](https://github.com/GamingNowEdward/opencode-usage-limits/issues/2)）：
+  0.3.1 直接发布 `.tsx` 源码，而 OpenCode 只对 **node_modules 之外**的插件文件运行自带的 Solid
+  Babel 转换。npm 安装的插件目录里，源码由 Bun 自行转译，会按 `@jsxImportSource` 注入
+  `@opentui/solid/jsx-dev-runtime` 导入；该注入发生在宿主重写 import 之后，于是回到 Bun 原生解析，
+  而 `@opentui/solid` 是可选 peer、npm 不会安装，最终 `stage=load` 失败，侧边栏不出现、插件列表也没有条目。
+  现在改为**发布编译产物**：`tui.tsx` 经 `babel-preset-solid { generate: "universal",
+  moduleName: "@opentui/solid" }` 编译并打包为 `dist/tui.js`，`exports["./tui"]` 指向该文件。
+  产物中只有显式的 `@opentui/solid` / `solid-js` / `@opencode/plugin/tui` 导入，宿主可以正常重写到自己的运行时。
+
+### 变更
+
+- 新增构建脚本 `scripts/build.mjs`（`npm run build`；`npm run dev` 为监听模式），发布前由 `prepack` 自动执行。
+- 发布包不再包含 `tui.tsx` / `tui.ts` / `core.ts`，仅包含 `dist/tui.js` 与 `index.ts`。
+  仓库内仍保留 `.tsx` 源码，供本地开发使用。
+
+### 致谢
+
+- 感谢 [@third774](https://github.com/third774) 报告该问题、定位到 JSX 运行时注入路径，并先行
+  验证了「发布编译产物」这一方案；0.3.2 采用的是该方案。
+
 ## 0.3.1 - 2026-10-26
 
 ### 修复

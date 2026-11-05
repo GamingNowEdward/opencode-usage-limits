@@ -48,6 +48,28 @@ jobs:
           # Never cache in release builds.
           package-manager-cache: false
 
+      # `prepack` rebuilds dist/tui.js, so the babel/esbuild toolchain has to be
+      # installed first; `npm ci` pins the versions from package-lock.json.
+      - name: Install build dependencies
+        run: npm ci
+
+      - name: Build the TUI bundle
+        run: npm run build
+
+      # The committed dist/tui.js is what git-based installs load, so refuse to
+      # publish a release whose artifact does not match the source. The tracked
+      # check matters: `git diff` is silent about an untracked file.
+      - name: Verify dist is up to date
+        run: |
+          git ls-files --error-unmatch dist/tui.js >/dev/null || {
+            echo "::error::dist/tui.js is not committed"
+            exit 1
+          }
+          if ! git diff --exit-code -- dist; then
+            echo "::error::dist/tui.js is stale; run 'npm run build' and commit the result"
+            exit 1
+          fi
+
       - name: Verify the tag matches package.json
         if: startsWith(github.ref, 'refs/tags/')
         run: |
