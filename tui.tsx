@@ -11,7 +11,6 @@ import {
   isTransient,
   isWindowLimited,
   keyFromCredentials,
-  modelAllowance,
   resetText,
   resolveKey,
   resolveProvider,
@@ -115,20 +114,9 @@ function UsagePanel(props: { context: any; panel: any; toggle: () => void }) {
   const ctx = props.context
   const palette = createMemo<Palette>(() => readPalette(ctx.theme))
   const providerID = createMemo<string | undefined>(() => ctx.ui.model.current()?.providerID)
-  const modelID = createMemo<string | undefined>(() => ctx.ui.model.current()?.modelID)
   const config = createMemo(() => {
     const id = providerID()
     return id ? resolveProvider(id, ctx.options) : undefined
-  })
-
-  // How expensive the selected model is, shown as a reference line under the
-  // windows. Purely informational: the usage API reports percentages only.
-  const allowanceText = createMemo(() => {
-    if (providerID() !== "opencode-go") return ""
-    const allowance = modelAllowance(modelID())
-    if (allowance === "free") return "∞"
-    if (!allowance) return "—"
-    return `$${allowance.go}/$${allowance.plus}`
   })
 
   const [windows, setWindows] = createSignal<UsageWindow[]>([])
@@ -311,14 +299,6 @@ function UsagePanel(props: { context: any; panel: any; toggle: () => void }) {
               <text fg={palette().warn}>{`partial data · ${windows().length}/${WINDOW_COUNT} windows`}</text>
             </Show>
             <Index each={windows()}>{(w) => <WindowRow window={w()} palette={palette()} now={now()} />}</Index>
-            <Show when={allowanceText() !== ""}>
-              <box flexDirection="row" width="100%" marginTop={1}>
-                <box flexGrow={1}>
-                  <text fg={palette().text}>{modelID() ?? ""}</text>
-                </box>
-                <text fg={palette().text}>{allowanceText()}</text>
-              </box>
-            </Show>
           </Show>
         </box>
       )}

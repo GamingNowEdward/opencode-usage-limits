@@ -20,9 +20,8 @@ var PROVIDERS = {
     title: "OpenCode Go",
     baseUrl: "https://opencode.ai/zen/go/v1",
     path: "/usage"
-    // No dollar budgets: the usage API only reports percentages, and the
-    // per-model allowances on the pricing page are reference information shown
-    // separately (see GO_MODEL_ALLOWANCE).
+    // No dollar budgets: the usage API only reports percentages, so the panel
+    // shows percentages, bars and reset countdowns for this provider.
   },
   "cline-pass": {
     id: "cline-pass",
@@ -32,130 +31,6 @@ var PROVIDERS = {
     planPath: "/users/me/plan"
   }
 };
-var GO_MODEL_ALLOWANCE = {
-  "beam-free": "free",
-  "claude-haiku-5-5": {
-    go: 15,
-    plus: 60
-  },
-  "deepseek-v4-pro": {
-    go: 15,
-    plus: 60
-  },
-  "deepseek-v4.1-flash": {
-    go: 100,
-    plus: 200
-  },
-  "gemini-4-argon": {
-    go: 30,
-    plus: 120
-  },
-  "glm-5.2": {
-    go: 60,
-    plus: 180
-  },
-  "glm-5.3": {
-    go: 15,
-    plus: 120
-  },
-  "glm-5.3-flash": {
-    go: 60,
-    plus: 180
-  },
-  "gpt-5.6-luna": {
-    go: 15,
-    plus: 60
-  },
-  "gpt-6-luna": {
-    go: 15,
-    plus: 60
-  },
-  "grok-4.7": {
-    go: 15,
-    plus: 60
-  },
-  hy3: {
-    go: 60,
-    plus: 240
-  },
-  hy4: {
-    go: 60,
-    plus: 240
-  },
-  "hy4-preview": {
-    go: 30,
-    plus: 120
-  },
-  "iceman-contributor-free": "free",
-  "kimi-k2.7-code": {
-    go: 60,
-    plus: 180
-  },
-  "kimi-k3": {
-    go: 15,
-    plus: 60
-  },
-  "kimi-k3.1-pro": {
-    go: 15,
-    plus: 60
-  },
-  "longcat-2.0": {
-    go: 60,
-    plus: 240
-  },
-  "mimo-v2.5": {
-    go: 60,
-    plus: 120
-  },
-  "mimo-v2.5-pro": {
-    go: 15,
-    plus: 60
-  },
-  "mimo-v2.6-flash": {
-    go: 60,
-    plus: 120
-  },
-  "mimo-v2.6-pro": {
-    go: 15,
-    plus: 60
-  },
-  "minimax-m3": {
-    go: 60,
-    plus: 180
-  },
-  "minimax-m3.1-flash": {
-    go: 20,
-    plus: 80
-  },
-  "muse-spark-1.2-contributor": {
-    go: 60,
-    plus: 120
-  },
-  "muse-spark-1.3-contributor": {
-    go: 60,
-    plus: 120
-  },
-  "qwen3.7-plus": {
-    go: 60,
-    plus: 180
-  },
-  "qwen3.8-flash": {
-    go: 30,
-    plus: 90
-  },
-  "qwen3.8-max": {
-    go: 15,
-    plus: 60
-  },
-  "step-5-preview": {
-    go: 15,
-    plus: 60
-  }
-};
-function modelAllowance(modelID) {
-  if (!modelID) return void 0;
-  return GO_MODEL_ALLOWANCE[modelID];
-}
 var WINDOW_LABEL = {
   hour5: "5 hours",
   weekly: "Weekly",
@@ -538,17 +413,9 @@ function UsagePanel(props) {
   const ctx = props.context;
   const palette = createMemo(() => readPalette(ctx.theme));
   const providerID = createMemo(() => ctx.ui.model.current()?.providerID);
-  const modelID = createMemo(() => ctx.ui.model.current()?.modelID);
   const config = createMemo(() => {
     const id = providerID();
     return id ? resolveProvider(id, ctx.options) : void 0;
-  });
-  const allowanceText = createMemo(() => {
-    if (providerID() !== "opencode-go") return "";
-    const allowance = modelAllowance(modelID());
-    if (allowance === "free") return "\u221E";
-    if (!allowance) return "\u2014";
-    return `$${allowance.go}/$${allowance.plus}`;
   });
   const [windows, setWindows] = createSignal([]);
   const [loading, setLoading] = createSignal(false);
@@ -744,39 +611,13 @@ function UsagePanel(props) {
                 return now();
               }
             })
-          }), _$createComponent(Show, {
-            get when() {
-              return allowanceText() !== "";
-            },
-            get children() {
-              var _el$19 = _$createElement("box"), _el$20 = _$createElement("box"), _el$21 = _$createElement("text"), _el$22 = _$createElement("text");
-              _$insertNode(_el$19, _el$20);
-              _$insertNode(_el$19, _el$22);
-              _$setProp(_el$19, "flexDirection", "row");
-              _$setProp(_el$19, "width", "100%");
-              _$setProp(_el$19, "marginTop", 1);
-              _$insertNode(_el$20, _el$21);
-              _$setProp(_el$20, "flexGrow", 1);
-              _$insert(_el$21, () => modelID() ?? "");
-              _$insert(_el$22, allowanceText);
-              _$effect((_p$) => {
-                var _v$8 = palette().text, _v$9 = palette().text;
-                _v$8 !== _p$.e && (_p$.e = _$setProp(_el$21, "fg", _v$8, _p$.e));
-                _v$9 !== _p$.t && (_p$.t = _$setProp(_el$22, "fg", _v$9, _p$.t));
-                return _p$;
-              }, {
-                e: void 0,
-                t: void 0
-              });
-              return _el$19;
-            }
           })];
         }
       }), null);
       _$effect((_p$) => {
-        var _v$0 = palette().text, _v$1 = isStale() && !loading() ? palette().warn : palette().muted;
-        _v$0 !== _p$.e && (_p$.e = _$setProp(_el$15, "fg", _v$0, _p$.e));
-        _v$1 !== _p$.t && (_p$.t = _$setProp(_el$16, "fg", _v$1, _p$.t));
+        var _v$8 = palette().text, _v$9 = isStale() && !loading() ? palette().warn : palette().muted;
+        _v$8 !== _p$.e && (_p$.e = _$setProp(_el$15, "fg", _v$8, _p$.e));
+        _v$9 !== _p$.t && (_p$.t = _$setProp(_el$16, "fg", _v$9, _p$.t));
         return _p$;
       }, {
         e: void 0,

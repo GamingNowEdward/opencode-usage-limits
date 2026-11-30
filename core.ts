@@ -11,7 +11,7 @@ export interface UsageWindow {
   kind: WindowKind
   label: string
   percent: number
-  /** USD budget for this window; OpenCode Go uses fixed budgets, ClinePass reads them from the plan. */
+  /** USD budget for this window; only ClinePass has one, read from its plan. */
   limit?: number
   /** Epoch ms when the window resets, or null when unknown. */
   resetsAt: number | null
@@ -26,7 +26,7 @@ export interface ProviderConfig {
   path: string
   /** Endpoint exposing the plan's per-window USD caps, when the provider has one. */
   planPath?: string
-  /** Dollar budgets per window (OpenCode Go only). */
+  /** Dollar budgets per window (ClinePass only; used as a fallback when the plan read fails). */
   limits?: Record<WindowKind, number>
 }
 
@@ -36,9 +36,8 @@ export const PROVIDERS: Record<string, ProviderConfig> = {
     title: "OpenCode Go",
     baseUrl: "https://opencode.ai/zen/go/v1",
     path: "/usage",
-    // No dollar budgets: the usage API only reports percentages, and the
-    // per-model allowances on the pricing page are reference information shown
-    // separately (see GO_MODEL_ALLOWANCE).
+    // No dollar budgets: the usage API only reports percentages, so the panel
+    // shows percentages, bars and reset countdowns for this provider.
   },
   "cline-pass": {
     id: "cline-pass",
@@ -47,60 +46,6 @@ export const PROVIDERS: Record<string, ProviderConfig> = {
     path: "/users/me/plan/usage-limits",
     planPath: "/users/me/plan",
   },
-}
-
-export type PlanTier = "go" | "plus"
-
-/**
- * Monthly allowance per OpenCode Go model, by plan tier, taken from the
- * official usage table at https://opencode.ai/v2/docs/console/go/ (Usage limits,
- * Go / Go Plus columns; Go Teams is Go + $5 per model and is not tracked here).
- *
- * Reference only: it is displayed as "how expensive is this model", never used
- * to derive spend. The usage API reports percentages and says nothing about
- * which model an allowance belongs to, so converting a percentage into dollars
- * would be guesswork.
- *
- * Sorted by model ID so the table can be diffed against the docs page.
- */
-export const GO_MODEL_ALLOWANCE: Record<string, Record<PlanTier, number> | "free"> = {
-  "beam-free": "free",
-  "claude-haiku-5-5": { go: 15, plus: 60 },
-  "deepseek-v4-pro": { go: 15, plus: 60 },
-  "deepseek-v4.1-flash": { go: 100, plus: 200 },
-  "gemini-4-argon": { go: 30, plus: 120 },
-  "glm-5.2": { go: 60, plus: 180 },
-  "glm-5.3": { go: 15, plus: 120 },
-  "glm-5.3-flash": { go: 60, plus: 180 },
-  "gpt-5.6-luna": { go: 15, plus: 60 },
-  "gpt-6-luna": { go: 15, plus: 60 },
-  "grok-4.7": { go: 15, plus: 60 },
-  hy3: { go: 60, plus: 240 },
-  hy4: { go: 60, plus: 240 },
-  "hy4-preview": { go: 30, plus: 120 },
-  "iceman-contributor-free": "free",
-  "kimi-k2.7-code": { go: 60, plus: 180 },
-  "kimi-k3": { go: 15, plus: 60 },
-  "kimi-k3.1-pro": { go: 15, plus: 60 },
-  "longcat-2.0": { go: 60, plus: 240 },
-  "mimo-v2.5": { go: 60, plus: 120 },
-  "mimo-v2.5-pro": { go: 15, plus: 60 },
-  "mimo-v2.6-flash": { go: 60, plus: 120 },
-  "mimo-v2.6-pro": { go: 15, plus: 60 },
-  "minimax-m3": { go: 60, plus: 180 },
-  "minimax-m3.1-flash": { go: 20, plus: 80 },
-  "muse-spark-1.2-contributor": { go: 60, plus: 120 },
-  "muse-spark-1.3-contributor": { go: 60, plus: 120 },
-  "qwen3.7-plus": { go: 60, plus: 180 },
-  "qwen3.8-flash": { go: 30, plus: 90 },
-  "qwen3.8-max": { go: 15, plus: 60 },
-  "step-5-preview": { go: 15, plus: 60 },
-}
-
-/** Allowance of an OpenCode Go model, or undefined when it is not in the table. */
-export function modelAllowance(modelID: string | undefined): Record<PlanTier, number> | "free" | undefined {
-  if (!modelID) return undefined
-  return GO_MODEL_ALLOWANCE[modelID]
 }
 
 const WINDOW_LABEL: Record<WindowKind, string> = {

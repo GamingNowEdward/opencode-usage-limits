@@ -1,124 +1,184 @@
-# 变更日志
+# Changelog
 
-本文件记录 `usage-limits` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+All notable changes to `usage-limits` are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/).
 
-[简体中文](./CHANGELOG.md) · [English](./CHANGELOG.en.md)
+[English](./CHANGELOG.md) · [简体中文](./CHANGELOG.zh-CN.md)
+
+## 0.3.4 - 2026-12-01
+
+### Removed
+
+- **Removed the OpenCode Go per-model allowance line.** The official monthly allowances per model change
+  too often — several rows moved within November 2026 alone — so a hard-coded table is always one release
+  behind and a stale dollar figure is worse than none. OpenCode Go now shows **percentages, progress bars
+  and reset countdowns only**. ClinePass keeps `used / limit`, because those caps are read live from
+  `/users/me/plan` and never hard-coded.
+- Dropped the supporting code: `GO_MODEL_ALLOWANCE`, `PlanTier`, `modelAllowance()` and their rendering in
+  both the TUI and the offline preview. The `model` CLI argument of `preview.mjs` is gone with it.
+
+### Docs
+
+- Repository docs now default to **English**: `README.md` and `CHANGELOG.md` are English, with
+  `README.zh-CN.md` and `CHANGELOG.zh-CN.md` as the Simplified Chinese translations.
 
 ## 0.3.3 - 2026-11-05
 
-### 变更
+### Changed
 
-- **Go 额度表同步官方 2026-11 版**（[官方表](https://opencode.ai/v2/docs/console/go/)）：
-  **DeepSeek V4.1 Flash 月度额度 $80 → $100**（Go Plus $160 → $200），这是本次唯一的金额上调。
-- **新增 6 个模型**：`gemini-4-argon`（$30/$120）、`kimi-k3.1-pro`（$15/$60）、
-  `minimax-m3.1-flash`（$20/$80）、`hy4`（$60/$240）、`beam-free` 与 `iceman-contributor-free`（免费）。
-- **`step-5-preview-free` 修正为 `step-5-preview`**：该模型已转为付费（$15/$60），原先按免费显示 `∞` 有误。
-- **移除 6 个官方已下架模型**：`grok-4.6`、`space-bunny`、`minimax-m2.7`、`deepseek-v4-flash`、
-  `deepseek-v4-flash-vision-exp`、`longcat-2.5-preview-free`。未收录模型继续显示 `—`。
-- 额度表改为**按模型 ID 升序**排列，便于与官方表逐条对照；注释中的出处链接更新为
-  `https://opencode.ai/v2/docs/console/go/`。
-- Go Teams 档（每个模型比 Go 高 $5）不纳入参考行，参考行仍显示 `$Go/$Go Plus`。
+- **Go allowance table synced with the official 2026-11 table**
+  ([docs](https://opencode.ai/v2/docs/console/go/)): **DeepSeek V4.1 Flash is now $100/month**
+  (Go Plus $200, up from $80/$160) — the only price change in this release.
+- **Six models added**: `gemini-4-argon` ($30/$120), `kimi-k3.1-pro` ($15/$60),
+  `minimax-m3.1-flash` ($20/$80), `hy4` ($60/$240), plus `beam-free` and `iceman-contributor-free` (free).
+- **`step-5-preview-free` corrected to `step-5-preview`**: the model is paid now ($15/$60), so showing `∞`
+  was wrong.
+- **Six delisted models removed**: `grok-4.6`, `space-bunny`, `minimax-m2.7`, `deepseek-v4-flash`,
+  `deepseek-v4-flash-vision-exp`, `longcat-2.5-preview-free`. Unknown models keep rendering `—`.
+- The table is now **sorted by model ID** so it can be diffed against the docs page; the source link in
+  the comment points at `https://opencode.ai/v2/docs/console/go/`.
+- Go Teams (Go + $5 per model) is not part of the reference line, which keeps showing `$Go/$Go Plus`.
 
 ## 0.3.2 - 2026-11-05
 
-### 修复
+### Fixed
 
-- **npm 安装后插件完全无法加载**（[#2](https://github.com/GamingNowEdward/opencode-usage-limits/issues/2)）：
-  0.3.1 直接发布 `.tsx` 源码，而 OpenCode 只对 **node_modules 之外**的插件文件运行自带的 Solid
-  Babel 转换。npm 安装的插件目录里，源码由 Bun 自行转译，会按 `@jsxImportSource` 注入
-  `@opentui/solid/jsx-dev-runtime` 导入；该注入发生在宿主重写 import 之后，于是回到 Bun 原生解析，
-  而 `@opentui/solid` 是可选 peer、npm 不会安装，最终 `stage=load` 失败，侧边栏不出现、插件列表也没有条目。
-  现在改为**发布编译产物**：`tui.tsx` 经 `babel-preset-solid { generate: "universal",
-  moduleName: "@opentui/solid" }` 编译并打包为 `dist/tui.js`，`exports["./tui"]` 指向该文件。
-  产物中只有显式的 `@opentui/solid` / `solid-js` / `@opencode/plugin/tui` 导入，宿主可以正常重写到自己的运行时。
+- **The plugin failed to load entirely when installed from npm**
+  ([#2](https://github.com/GamingNowEdward/opencode-usage-limits/issues/2)): 0.3.1 shipped raw `.tsx`
+  source, but OpenCode only runs its own Solid Babel transform on plugin files that live **outside**
+  `node_modules`. In an npm-installed plugin directory the source is transpiled by Bun alone, which
+  injects an `@opentui/solid/jsx-dev-runtime` import from the `@jsxImportSource` pragma. That injection
+  happens *after* the host rewrote the source imports, so it falls back to Bun's native resolution —
+  and `@opentui/solid` is an optional peer that npm never installs. The result was a `stage=load`
+  failure: no sidebar block and no entry in the plugin list. The package now ships **compiled output**:
+  `tui.tsx` is compiled with `babel-preset-solid { generate: "universal", moduleName: "@opentui/solid" }`
+  and bundled into `dist/tui.js`, which `exports["./tui"]` points at. The artifact only contains explicit
+  `@opentui/solid` / `solid-js` / `@opencode/plugin/tui` imports, which the host rewrites to its own runtime.
 
-### 变更
+### Changed
 
-- 新增构建脚本 `scripts/build.mjs`（`npm run build`；`npm run dev` 为监听模式），发布前由 `prepack` 自动执行。
-- 发布包不再包含 `tui.tsx` / `tui.ts` / `core.ts`，仅包含 `dist/tui.js` 与 `index.ts`。
-  仓库内仍保留 `.tsx` 源码，供本地开发使用。
+- Added `scripts/build.mjs` (`npm run build`; `npm run dev` watches), run automatically before publishing
+  through `prepack`.
+- The published package no longer contains `tui.tsx` / `tui.ts` / `core.ts`, only `dist/tui.js` and
+  `index.ts`. The `.tsx` source stays in the repository for local development.
 
-### 致谢
+### Thanks
 
-- 感谢 [@third774](https://github.com/third774) 报告该问题、定位到 JSX 运行时注入路径，并先行
-  验证了「发布编译产物」这一方案；0.3.2 采用的是该方案。
+- Thanks to [@third774](https://github.com/third774) for reporting the problem, pinpointing the injected
+  JSX runtime path, and verifying the compiled-output approach — 0.3.2 adopts that option.
 
 ## 0.3.1 - 2026-10-26
 
-### 修复
+### Fixed
 
-- **OpenCode v2.1+ 凭据迁移导致面板失效**：v2 把登录凭据从 `auth.json` 迁移到 `opencode.db`
-  的 `credential` 表，插件仍只读 `auth.json`，因此选中 OpenCode Go 时固定显示
-  `API key not found`。现在优先通过 `context.client.credential.list()` 读取，`auth.json` 仅作兜底。
-- **优先使用宿主用量接口**：宿主提供 `GET /api/experimental/usage/limits` 时，OpenCode Go 直接使用
-  该接口（无需密钥）；旧版本自动回退到 Zen 用量接口。
-- `preview.mjs` 同步支持从 `opencode.db` 读取凭据，便于在不启动 TUI 的情况下验证。
+- **The panel broke once OpenCode v2.1 moved credentials**: v2 migrated login credentials from
+  `auth.json` to the `credential` table in `opencode.db`, but the plugin still read `auth.json`, so
+  selecting OpenCode Go always showed `API key not found`. Keys are now read through
+  `context.client.credential.list()`, with `auth.json` as a fallback only.
+- **Prefer the host usage endpoint**: when the host exposes `GET /api/experimental/usage/limits`,
+  OpenCode Go uses that payload directly (no key at all); older releases fall back to the Zen endpoint.
+- `preview.mjs` now reads credentials from `opencode.db` too, so the panel can be verified without the TUI.
 
 ## 0.3.0 - 2026-10-13
 
-### 变更
+### Changed
 
-- **OpenCode Go 改为只显示百分比**。官方额度已改成**按模型区分**（$15–$80，另有 Go Plus 档），原有的统一 `$12/$30/$60` 不再成立。实测进一步表明百分比**不能**换算成美元：月度 84% 对应的 30 天实际花费为 $49.27，反推额度约 $59 而非 $80。因此移除了 Go 窗口的 `已用 / 限额` 行。
-- **新增模型额度参考行**（放在面板底部）：显示当前模型与其额度，如 `deepseek-v4.1-flash  $80/$160`，用于判断该模型是贵还是便宜。内置官方 **31 个模型**的额度表；未收录的模型显示 `—`，免费模型显示 `∞`。该行**仅作参考，不参与任何计算**。
-- `limits` 配置项收窄为 **ClinePass 专用回退**（套餐上限读取失败时使用）；OpenCode Go 不再接受美元额度配置。
-- **ClinePass 行为不变**：额度仍从 `/users/me/plan` 实时读取，`已用 / 限额` 保持准确。
+- **OpenCode Go now shows percentages only.** The official allowances are **per model** ($15–$80, plus a
+  Go Plus tier), so the old flat `$12/$30/$60` no longer holds. Measurement also shows the percentage
+  cannot be turned into dollars: 84% monthly corresponded to $49.27 of actual 30-day spend, implying a
+  ~$59 allowance rather than $80. The `used / limit` row is therefore gone for Go.
+- **New allowance reference line** at the bottom of the panel, showing the selected model and its
+  allowance (`deepseek-v4.1-flash  $80/$160`) so you can tell how expensive the model is. The built-in
+  table covers the official **31 models**; unknown models show `—` and free models show `∞`. This line is
+  purely informational and takes no part in any calculation.
+- The `limits` option is narrowed to a **ClinePass-only fallback** (used when the plan read fails);
+  OpenCode Go no longer accepts dollar budgets.
+- **ClinePass is unchanged**: caps are still read live from `/users/me/plan` and `used / limit` stays accurate.
 
-### 修复
+### Fixed
 
-- 额度缺失时 `formatUsd` 会抛 `Cannot read properties of undefined`；金额文本改为安全求值（不再依赖 `<Show>` 守卫拦住求值）。
+- `formatUsd` threw `Cannot read properties of undefined` when a window had no limit; the amount text is
+  now computed safely instead of relying on a `<Show>` guard to prevent evaluation.
 
 ## 0.2.1 - 2026-10-06
 
-### 文档
+### Docs
 
-- README 增加 npm 版本 / 下载量 / 许可 / OpenCode 版本徽章。
-- README 新增「要求」小节（OpenCode v2.0.0+、已连接订阅、网络可达用量接口）。
-- 本次为通过 GitHub Actions + OIDC 可信发布的首次自动发布验证。
+- Added npm version / downloads / license / OpenCode version badges to the README.
+- Added a "Requirements" section (OpenCode v2.0.0+, a connected subscription, reachable usage endpoints).
+- This release is the first automated publish through GitHub Actions + OIDC trusted publishing.
 
 ## 0.2.0 - 2026-10-06
 
-### 新增
+### Added
 
-- 补充 [MIT](./LICENSE) 许可文件。
-- **ClinePass 显示金额**：新增读取 `GET /users/me/plan` 的 `inferenceCapThreshold`，与 OpenCode Go 一样显示 `已用 / 限额`。额度单位经实测标定：`cap` 与 `costUsd` 同单位，**1 单位 = 1e-8 USD**（即 $10 / $25 / $50），上限缓存 6 小时，读取失败不影响用量本身。
-- **部分数据提示**：窗口数不足时显示 `partial data · N/3 windows`。
-- **限流退避**：429 / 5xx / 网络失败时指数退避（最长 5 分钟），错误行显示 `retry in Ns`；鉴权与数据形状错误不重试。轮询由固定 `setInterval` 改为按结果调度的 `setTimeout`。
-- **额度可配置**：新增 `limits` 选项可覆盖内置额度（如 `{ "opencode-go": { "monthly": 100 } }`）；ClinePass 读不到套餐上限时也会回退到该配置。
-- **渲染更新最小化**：窗口列表由 `<For>` 改为 `<Index>`，用量刷新时不再销毁重建三行组件；tick 由每秒改为**对齐分钟边界**（仅在有重试倒计时时恢复每秒）；倒计时与年龄文本用 `createMemo` 包裹，文本未变则不写 DOM；标题行右侧改为**固定宽度单元格**，消除刷新瞬间的布局抖动。更新频率由每秒 4 处降为每分钟 1 次。
-- **新鲜度只在过期时提示**：标题行右侧平时留空，只有数据超过 2.5 个轮询间隔（约 75 秒）时才显示年龄（`2m` / `5m`）并转为警告色；此前恒显的 `now` 已移除，不再制造噪音。
+- Added the [MIT](./LICENSE) license file.
+- **ClinePass spend display**: reads `inferenceCapThreshold` from `GET /users/me/plan` and shows
+  `used / limit` like OpenCode Go. The unit was calibrated against live data: caps and `costUsd`
+  share a unit, **1 unit = 1e-8 USD** ($10 / $25 / $50). Caps are cached for 6 hours and a failed
+  read never affects the usage reading itself.
+- **Partial-data notice**: shows `partial data · N/3 windows` when fewer windows are returned.
+- **Rate-limit backoff**: 429 / 5xx / network failures back off exponentially (capped at 5 minutes) and
+  the error line shows `retry in Ns`; auth and shape errors are not retried. Polling moved from a fixed
+  `setInterval` to result-driven `setTimeout` scheduling.
+- **Configurable budgets**: a new `limits` option overrides the built-in budgets
+  (e.g. `{ "opencode-go": { "monthly": 100 } }`); it is also the fallback when a ClinePass plan read fails.
+- **Minimal re-render**: the window list moved from `<For>` to `<Index>`, so a usage refresh no longer
+  destroys and rebuilds the three rows; the tick moved from every second to **minute boundaries**
+  (second-precision only while a retry countdown is on screen); countdown and age text are wrapped in
+  `createMemo` so unchanged text is never written to the DOM; the title row's right side is now a
+  **fixed-width cell**, removing the layout jitter on each refresh. Update frequency drops from 4 spots
+  per second to once a minute.
+- **Freshness only shown when stale**: the title row's right cell stays blank while data is fresh; the
+  age (`2m` / `5m`) appears only once the reading is older than 2.5 polling intervals (~75s), in the
+  warning colour. The previously always-on `now` label is gone.
 
-### 修复
+### Fixed
 
-- **切换模型时用量请求被丢弃**：并发守卫由全局布尔改为**按 provider** 记录在途状态。此前若上一个请求尚未返回，切换到另一 provider 的这次请求会被直接跳过，需等下一个轮询周期（最多 30 秒）才刷新；现在会立即发起，迟到的旧响应由 provider 校验丢弃，不会污染面板。
-- **窗口状态被忽略**：OpenCode Go 的每个窗口带有 `status` 字段，此前只读百分比。现在状态非 `ok` 时该窗口强制显示为红色并标注状态词，不再把已停用的窗口显示成正常。
-- **缺失窗口静默跳过**：此前三个窗口缺哪个就少哪一行且不告警，现在会显式提示数据不完整。
-- **多凭据兼容**：`extractKey` 此前只处理单个凭据对象，若 `auth.json` 以数组存放多个账号/连接，会完全读不到密钥；现在会取第一个可用的密钥。
+- **Usage request dropped when switching models**: the in-flight guard is now tracked
+  **per provider** instead of a single global boolean. Previously, if a request was still in
+  flight, the request for the newly selected provider was skipped and the panel only refreshed on
+  the next poll (up to 30 seconds later). It now fires immediately, and the stale response is
+  dropped by the provider check so it cannot pollute the panel.
+- **Window status ignored**: each OpenCode Go window carries a `status` field that was previously
+  read as a percentage only. A non-`ok` status now forces the danger colour and prints the status
+  word, instead of showing a disabled window as healthy.
+- **Missing windows silently dropped**: if one of the three windows was absent the row simply
+  disappeared with no warning; incomplete readings are now called out explicitly.
+- **Multiple credentials**: `extractKey` only handled a single credential object, so an `auth.json`
+  holding an array (several accounts/connections) resolved to no key at all; it now takes the first
+  usable one.
 
 ## 0.1.0 - 2026-10-06
 
-首个版本。
+Initial release.
 
-### 新增
+### Added
 
-- 侧边栏用量区块，支持 **OpenCode Go**（`opencode-go`）与 **ClinePass**（`cline-pass`）。
-- 三个滚动窗口：**5 小时 / 周 / 月**，展示百分比、进度条与重置倒计时。
-- OpenCode Go 额外显示 `已用 / 限额` 金额（$12 / $30 / $60）。
-- 绿黄红用量提醒：< 50% 绿、50–79% 黄、≥ 80% 红。
-- 整体折叠：点击标题行收起为一行，并通过命令面板 **Toggle usage panel** 切换；状态持久化。
-- 密钥从 OpenCode 的 `auth.json` 实时读取，插件不存储任何凭据。
-- `refreshMs` 配置项（默认 30000 毫秒）。
-- 选中其他 provider 时完全不渲染，不占空间。
-- 离线预览脚本 [`preview.mjs`](./preview.mjs)。
+- Sidebar usage block supporting **OpenCode Go** (`opencode-go`) and **ClinePass** (`cline-pass`).
+- Three rolling windows: **5 hours / weekly / monthly**, with percentage, progress bar and reset countdown.
+- OpenCode Go additionally shows the `used / limit` amount ($12 / $30 / $60).
+- Green / yellow / red usage indication: < 50% green, 50–79% yellow, ≥ 80% red.
+- Collapsible panel: click the title row to collapse to one line, toggle via the command palette
+  command **Toggle usage panel**; the state is persisted.
+- The API key is read live from OpenCode's `auth.json`; the plugin stores no credentials.
+- `refreshMs` option (default 30000 ms).
+- Nothing is rendered for other providers, so the sidebar is never taken up needlessly.
+- Offline preview script [`preview.mjs`](./preview.mjs).
 
-### 变更
+### Changed
 
-- 侧边栏插入位置改用 `prepend`，区块排在缓存统计、Context、MCP 之间。
-- 正常态配色由主题主色改为主题 `success`（绿色），与黄 / 红构成统一语义色。
-- 进度条未填充轨道由 `background.raised.base` 改为 `border.base`，避免与面板同色而隐形。
-- 重置倒计时标签统一为 `↻ `（感叹号后保留一个空格）。
-- 阈值由 70 / 90 调整为 **50 / 80**。
+- The sidebar claim now uses `prepend`, placing the block between the cache stats, Context and MCP.
+- The normal state colour moved from the theme's primary colour to the theme's `success` (green),
+  giving a consistent semantic green / yellow / red set.
+- The unfilled progress track moved from `background.raised.base` to `border.base`, so it no longer
+  blends into the panel background.
+- The reset countdown label is uniformly `↻ ` (a single space after the glyph).
+- Thresholds changed from 70 / 90 to **50 / 80**.
 
-### 说明
+### Notes
 
-- 用量接口为 provider 的**非公开**接口，字段可能随时变化；接口异常时区块会显示错误行并保留上次数据。
-- ClinePass 接口仅返回百分比，因此不显示金额。
+- The usage endpoints are provider **undocumented** APIs and their fields may change at any time;
+  on error the block shows an error line and keeps the last data.
+- The ClinePass endpoint returns percentages only, so no dollar amount is shown.

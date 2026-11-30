@@ -30,10 +30,10 @@ usage-limits/
 ├─ preview.mjs    Offline preview: real key, real API, ANSI output
 ├─ package.json   exports map
 ├─ AGENTS.md      This file
-├─ README.md      Simplified Chinese README (default)
-├─ README.en.md   English README
-├─ CHANGELOG.md   Changelog (Simplified Chinese)
-├─ CHANGELOG.en.md Changelog (English)
+├─ README.md      English README (default, also rendered on npm)
+├─ README.zh-CN.md Simplified Chinese README
+├─ CHANGELOG.md   Changelog (English)
+├─ CHANGELOG.zh-CN.md Changelog (Simplified Chinese)
 └─ LICENSE        MIT
 ```
 
@@ -65,7 +65,7 @@ sources, `preview.mjs` and `scripts/` stay in the repository only.
 | Partial readings | Fewer than `WINDOW_COUNT` windows renders `partial data · N/3` instead of silently dropping rows |
 | ClinePass caps | Read live from `/users/me/plan` (`inferenceCapThreshold`); cached for 6h; never fails the usage fetch |
 | Cap unit | Caps and `costUsd` share a unit: **1 unit = 1e-8 USD** (`CLINE_CAP_UNIT_USD`), calibrated against live data |
-| OpenCode Go allowance | Per-model monthly allowances live in `GO_MODEL_ALLOWANCE` (from the official table at opencode.ai/v2/docs/console/go/). Shown as a **reference line only** — never converted into spend: the usage API reports percentages with no model context, and a mixed-model month does not map onto any single model's figure |
+| OpenCode Go | Percentages only. The API reports percentages with no model context, and the official per-model dollar allowances change too often to hard-code: a stale table is worse than none, so this plugin deliberately ships no allowance data |
 | Limit overrides | `options.limits.<providerID>` is only a fallback for ClinePass when the plan read fails; OpenCode Go no longer takes dollar budgets |
 | Credentials | `extractKey` accepts one credential object or an array (multiple accounts); `keyFromCredentials` picks the active entry for a provider and falls back to the first match |
 | Transient failures | 429 / 5xx / network failures back off (double, capped at 5 min) and show `retry in Ns`; auth and shape errors do not |
@@ -99,7 +99,7 @@ Published to npm as `opencode-usage-limits` via **trusted publishing (OIDC)** �
 in the repository.
 
 1. Bump `version` in `package.json` and turn the CHANGELOG's current section into a new dated one
-   (`CHANGELOG.md` **and** `CHANGELOG.en.md`).
+   (`CHANGELOG.md` **and** `CHANGELOG.zh-CN.md`).
 2. Run `npm run build` and commit `dist/tui.js` with the release commit — `prepack` rebuilds it during
    `npm publish`, and the workflow fails if the committed artifact is stale.
 3. Commit, then tag and push:
@@ -114,8 +114,8 @@ in the repository.
 5. After a successful publish the same workflow creates a GitHub Release for the tag with
    `--generate-notes` (it leaves an existing Release untouched, so a manual one is never overwritten).
    Replace the generated notes with a summary written from
-   [`.github/release-notes-template.md`](./.github/release-notes-template.md): Chinese block first,
-   `---`, then the English block. The job needs `contents: write` for this step.
+   [`.github/release-notes-template.md`](./.github/release-notes-template.md): English block first,
+   `---`, then the Simplified Chinese block. The job needs `contents: write` for this step.
 
    ```sh
    gh release edit vX.Y.Z --notes-file path/to/notes.md
@@ -140,19 +140,20 @@ no longer publish**; npm is retiring that path (target January 2027) in favour o
 - Reloading re-runs `setup()`, so it also refetches usage on every save; module-level caches (e.g.
   the ClinePass cap cache) are cleared by a reload.
 - When changing an API field or the provider list, update `PROVIDERS` in `core.ts` and both READMEs.
-- Every behaviour change must be recorded in **both** `CHANGELOG.md` and `CHANGELOG.en.md`, and the
+- Every behaviour change must be recorded in **both** `CHANGELOG.md` and `CHANGELOG.zh-CN.md`, and the
   rebuilt `dist/tui.js` must be committed in the same change.
 
 ## Documentation
 
-- Keep single-language documents **bilingual as two files**: `X.md` (Simplified Chinese, default) +
-  `X.en.md` (English). Link the two files to each other at the top and keep the content aligned.
+- Keep documents **bilingual as two files**, English first: `X.md` (English, default) + `X.zh-CN.md`
+  (Simplified Chinese). `README.md` is also what npm renders on the package page, so English is the
+  default everywhere. Link the two files to each other at the top and keep the content aligned.
 - **When one artifact must carry both languages** (GitHub Release notes, issue replies, announcements),
   never alternate Chinese and English line by line. Split it into language blocks:
-  - `## 简体中文` first, then `---`, then `## English`;
-  - section headings in the matching language (`### 变更` / `### Changed`, `### 升级` / `### Upgrade`);
-  - list several values (models, amounts) as a nested bullet list instead of one long sentence;
-  - write money as `$Go / $Go Plus` with one space on each side of the slash;
+  - `## English` first, then `---`, then `## 简体中文`;
+  - section headings in the matching language (`### Changed` / `### 变更`, `### Upgrade` / `### 升级`);
+  - list several values as a nested bullet list instead of one long sentence;
+  - write money as `$A / $B` with one space on each side of the slash;
   - finish with `**Full Changelog**: <compare link>`.
 - Release notes must follow [`.github/release-notes-template.md`](./.github/release-notes-template.md).
 - Link external references and keep original identifiers (provider IDs, endpoint paths) untranslated.
