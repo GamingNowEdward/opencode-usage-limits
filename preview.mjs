@@ -1,6 +1,6 @@
 // Standalone preview: reads the real API keys, queries the live usage APIs and
 // prints the sidebar block with ANSI colours, mirroring the TUI layout.
-//   node preview.mjs                                  -> both providers
+//   node preview.mjs                                  -> all providers
 //   node preview.mjs cline-pass                       -> one provider
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -77,13 +77,25 @@ function renderWindow(window, now) {
 
 async function show(providerID) {
   const config = PROVIDERS[providerID]
+  if (!config) {
+    console.error(`unknown provider: ${providerID}`)
+    process.exitCode = 1
+    return
+  }
   const key = await resolveKey(providerID, keyFromDatabase)
   if (!key) {
     console.log(`\n${" ".repeat(OUTER)}${BOLD}USAGE · ${config.title}${RESET}`)
     console.log(`${" ".repeat(OUTER + 2)}${"\x1b[31m"}API key not found${RESET}`)
     return
   }
-  const windows = await fetchUsage(config, key)
+  let windows
+  try {
+    windows = await fetchUsage(config, key)
+  } catch (err) {
+    console.log(`\n${" ".repeat(OUTER)}${BOLD}USAGE · ${config.title}${RESET}`)
+    console.log(`${" ".repeat(OUTER + 2)}\x1b[31m${err?.message ?? "usage API unavailable"}${RESET}`)
+    return
+  }
   const now = Date.now()
   console.log()
   console.log(`${" ".repeat(OUTER)}${BOLD}USAGE · ${config.title}${RESET}`)
@@ -97,6 +109,5 @@ const target = process.argv[2]
 if (target) {
   await show(target)
 } else {
-  await show("opencode-go")
-  await show("cline-pass")
+  for (const id of Object.keys(PROVIDERS)) await show(id)
 }

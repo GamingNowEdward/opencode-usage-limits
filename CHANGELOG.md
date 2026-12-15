@@ -6,6 +6,36 @@ All notable changes to `usage-limits` are documented here. The format is based o
 
 [English](./CHANGELOG.md) · [简体中文](./CHANGELOG.zh-CN.md)
 
+## 0.4.0 - 2026-12-16
+
+### Added
+
+- **Command Code (`commandcode`) support.** Selecting a Command Code model now shows its three usage
+  windows in the sidebar:
+  - **5 hours / Weekly** come from `GET /alpha/billing/credits` (`windowLimits.fiveHour` / `.weekly`,
+    `used / cap`, reset at `resetAt`, and the `exceeded` flag rendered as `limited`).
+  - **Monthly** is derived from the remaining included credits (`credits.monthlyCredits`) plus the
+    billing-period spend in `GET /alpha/usage/summary` (`totalMonthlyCredits`), with the reset time from
+    `GET /alpha/billing/subscriptions` (`currentPeriodEnd`). No plan-id table is hard-coded, so tier changes
+    cannot make the denominator stale.
+  - **Percentages only**, like OpenCode Go: Command Code credits are usage-value units rather than dollars
+    on several plans, so no `$` amounts are shown.
+  - Org accounts pass the `orgId` returned by `GET /alpha/whoami`; identity and subscription metadata are
+    cached for 6 hours. If the monthly inputs are unavailable the panel falls back to the 5-hour + weekly
+    windows and flags partial data.
+- `COMMAND_CODE_API_KEY` is accepted as an environment variable alias (the generic `COMMANDCODE_API_KEY`
+  keeps working).
+- `toMs` now treats numeric timestamps below `1e12` as epoch seconds and converts them to milliseconds.
+- `preview.mjs` defaults to every configured provider and catches per-provider errors instead of aborting;
+  `node preview.mjs commandcode` previews the new source.
+
+### Notes
+
+- Command Code's usage endpoints are its CLI's internal `/alpha` routes, not the documented Provider API;
+  they may change without notice.
+- On Command Code's **Go** plan the included credits do not pay for Provider API requests (API calls need
+  extra credits), so the panel is mainly meaningful for GOAT / Pro / Max / Team plans.
+
 ## 0.3.4 - 2026-12-01
 
 ### Removed

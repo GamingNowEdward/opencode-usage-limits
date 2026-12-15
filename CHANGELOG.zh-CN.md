@@ -4,6 +4,31 @@
 
 [English](./CHANGELOG.md) · [简体中文](./CHANGELOG.zh-CN.md)
 
+## 0.4.0 - 2026-12-16
+
+### 新增
+
+- **支持 Command Code（`commandcode`）**。选中 Command Code 模型后，侧边栏会显示三个用量窗口：
+  - **5 小时 / 周**来自 `GET /alpha/billing/credits`（`windowLimits.fiveHour` / `.weekly`，
+    `used / cap`，重置时间取 `resetAt`，`exceeded` 标记显示为 `limited`）。
+  - **月度**由剩余套餐 credits（`credits.monthlyCredits`）与 `GET /alpha/usage/summary` 的计费周期
+    已用（`totalMonthlyCredits`）相加得到总额并计算百分比，重置时间来自
+    `GET /alpha/billing/subscriptions`（`currentPeriodEnd`）。不硬编码套餐表，避免套餐调整导致分母过期。
+  - **只显示百分比**（与 OpenCode Go 一致）：Command Code 的 credits 在多个套餐上是 usage-value 单位
+    而非美元，因此不显示 `$` 金额。
+  - 组织账号会带上 `GET /alpha/whoami` 返回的 `orgId`；身份与订阅元数据缓存 6 小时。月度数据不可用时
+    降级为 5 小时 + 周两个窗口，并提示部分数据。
+- 环境变量新增 `COMMAND_CODE_API_KEY` 别名（通用的 `COMMANDCODE_API_KEY` 仍可用）。
+- `toMs` 将小于 `1e12` 的数字时间戳按秒处理并换算为毫秒。
+- `preview.mjs` 默认遍历全部已配置来源，并捕获单个来源的报错不再中断；`node preview.mjs commandcode`
+  可单独预览新来源。
+
+### 说明
+
+- Command Code 的用量接口是 CLI 内部的 `/alpha` 接口，并非公开的 Provider API，字段可能随时变化。
+- Command Code 的 **Go** 套餐额度不支付 Provider API 请求（API 调用需额外 credits），面板对该套餐意义
+  有限，主要面向 GOAT / Pro / Max / Team。
+
 ## 0.3.4 - 2026-12-01
 
 ### 移除

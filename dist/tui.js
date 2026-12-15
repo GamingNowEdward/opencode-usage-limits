@@ -29,6 +29,14 @@ var PROVIDERS = {
     baseUrl: "https://api.cline.bot/api/v1",
     path: "/users/me/plan/usage-limits",
     planPath: "/users/me/plan"
+  },
+  commandcode: {
+    id: "commandcode",
+    title: "Command Code",
+    baseUrl: "https://api.commandcode.ai",
+    // Multi-endpoint alpha API; fetchCommandCodeUsage() calls whoami, credits,
+    // subscriptions and usage/summary. path is only the primary endpoint.
+    path: "/alpha/billing/credits"
   }
 };
 var WINDOW_LABEL = {
@@ -81,10 +89,15 @@ function keyFromCredentials(entries, providerID) {
   const preferred = matches.find((entry) => entry?.active === true) ?? matches[0];
   return extractKey(preferred?.value);
 }
+var ENV_ALIASES = {
+  commandcode: ["COMMAND_CODE_API_KEY"]
+};
 async function resolveKey(providerID, fromHost) {
   const envName = `${providerID.toUpperCase().replace(/-/g, "_")}_API_KEY`;
-  const fromEnv = process.env[envName];
-  if (fromEnv) return fromEnv;
+  for (const name of [envName, ...ENV_ALIASES[providerID] ?? []]) {
+    const fromEnv = process.env[name];
+    if (fromEnv) return fromEnv;
+  }
   if (fromHost) {
     try {
       const key = await fromHost(providerID);
@@ -104,7 +117,10 @@ async function resolveKey(providerID, fromHost) {
   return void 0;
 }
 function toMs(value) {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    return value > 0 && value < 1e12 ? value * 1e3 : value;
+  }
   if (typeof value !== "string") return null;
   const ms = new Date(value).getTime();
   return Number.isFinite(ms) ? ms : null;
@@ -180,7 +196,78 @@ function isTransient(error) {
   const status = Number(error?.status) || 0;
   return status === 0 || status === 429 || status >= 500 && status < 600;
 }
+function num(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : void 0;
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : void 0;
+  }
+  return void 0;
+}
+function orgQuery(orgId) {
+  return orgId ? `?orgId=${encodeURIComponent(orgId)}` : "";
+}
+var COMMAND_CODE_META_TTL_MS = 6 * 60 * 60 * 1e3;
+var commandCodeMetaCache = /* @__PURE__ */ new Map();
+async function fetchCommandCodeMeta(config, key, timeoutMs) {
+  const now = Date.now();
+  const cached = commandCodeMetaCache.get(config.id);
+  const stillCurrent = cached && now - cached.at < COMMAND_CODE_META_TTL_MS && !(cached.periodEnd != null && cached.periodEnd <= now);
+  if (stillCurrent) return {
+    orgId: cached.orgId,
+    periodEnd: cached.periodEnd
+  };
+  const base = config.baseUrl.replace(/\/$/, "");
+  const whoami = await readJson(`${base}/alpha/whoami?limits=1`, key, timeoutMs);
+  const rawOrgId = whoami?.org?.id;
+  const orgId = typeof rawOrgId === "string" && rawOrgId.length > 0 ? rawOrgId : void 0;
+  let periodEnd = cached && cached.orgId === orgId ? cached.periodEnd : null;
+  try {
+    const subs = await readJson(`${base}/alpha/billing/subscriptions${orgQuery(orgId)}`, key, timeoutMs);
+    periodEnd = toMs(subs?.data?.currentPeriodEnd);
+    commandCodeMetaCache.set(config.id, {
+      at: Date.now(),
+      orgId,
+      periodEnd
+    });
+  } catch {
+  }
+  return {
+    orgId,
+    periodEnd
+  };
+}
+async function fetchCommandCodeUsage(config, key, timeoutMs) {
+  const base = config.baseUrl.replace(/\/$/, "");
+  const meta = await fetchCommandCodeMeta(config, key, timeoutMs);
+  const query = orgQuery(meta.orgId);
+  const [credits, summary] = await Promise.all([
+    readJson(`${base}/alpha/billing/credits${query}`, key, timeoutMs),
+    // The summary only feeds the monthly percentage; a failure degrades to
+    // the five-hour + weekly windows instead of failing the whole reading.
+    readJson(`${base}/alpha/usage/summary${query}`, key, timeoutMs).catch(() => void 0)
+  ]);
+  const windows = [];
+  const windowLimits = credits?.windowLimits;
+  for (const [kind, field] of [["hour5", "fiveHour"], ["weekly", "weekly"]]) {
+    const source = windowLimits?.[field];
+    if (!source) continue;
+    const used = num(source.used);
+    const cap = num(source.cap);
+    if (used === void 0 || cap === void 0 || cap <= 0) continue;
+    windows.push(buildWindow(kind, used / cap * 100, toMs(source.resetAt), void 0, source.exceeded === true ? "limited" : "ok"));
+  }
+  const remaining = num(credits?.credits?.monthlyCredits);
+  const spent = num(summary?.totalMonthlyCredits);
+  if (remaining !== void 0 && spent !== void 0) {
+    const total = remaining + spent;
+    if (total > 0) windows.push(buildWindow("monthly", spent / total * 100, meta.periodEnd, void 0, "ok"));
+  }
+  if (windows.length === 0) throw new Error("no usage windows for this account");
+  return windows;
+}
 async function fetchUsage(config, key, timeoutMs = 1e4) {
+  if (config.id === "commandcode") return fetchCommandCodeUsage(config, key, timeoutMs);
   const url = config.baseUrl.replace(/\/$/, "") + config.path;
   const data = await readJson(url, key, timeoutMs);
   if (config.id === "cline-pass") {

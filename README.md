@@ -10,7 +10,7 @@
 [English](./README.md) · [简体中文](./README.zh-CN.md)
 
 An [OpenCode](https://opencode.ai/v2/docs/) **V2 TUI plugin**. When the selected model belongs
-to **OpenCode Go** or **ClinePass**, a usage block appears automatically in the sidebar, showing
+to **OpenCode Go**, **ClinePass** or **Command Code**, a usage block appears automatically in the sidebar, showing
 the percentage, a progress bar and the reset countdown for three rolling windows.
 
 ```text
@@ -30,12 +30,12 @@ Monthly                         60%
 
 ## Features
 
-- **Two usage sources**: OpenCode Go and ClinePass, switched automatically by the current model.
+- **Three usage sources**: OpenCode Go, ClinePass and Command Code, switched automatically by the current model.
 - **Three windows**: rolling 5 hours / weekly / monthly, with percentage, bar and reset countdown.
 - **Green / yellow / red**: < 50% green, 50–79% yellow, ≥ 80% red (thresholds live in `core.ts`).
 - **Spend display**: ClinePass shows `used / limit` (caps read live from `/users/me/plan`, $10 / $25 / $50);
-  OpenCode Go shows **percentages only** — the official per-model allowances change too often to ship a
-  built-in table, so no dollar figures are shown for it.
+  OpenCode Go and Command Code show **percentages only** — OpenCode Go's per-model allowances change too
+  often to hard-code, and Command Code's credits are usage-value units, not dollars, on several plans.
 - **Collapsible**: click the title row to collapse to a single line; the state is persisted.
 - **Unobtrusive**: nothing is rendered for any other provider, so it never takes up space.
 - **Rate-limit backoff**: 429 / 5xx / network failures back off exponentially (capped at 5 minutes) and show `retry in Ns`.
@@ -50,13 +50,18 @@ Monthly                         60%
 | --- | --- | --- | --- |
 | `opencode-go` | [OpenCode Go](https://opencode.ai/zh/go) | `GET https://opencode.ai/zen/go/v1/usage` | No (percentages only) |
 | `cline-pass` | [ClinePass](https://docs.cline.bot/getting-started/clinepass) | `GET https://api.cline.bot/api/v1/users/me/plan/usage-limits` | Yes (plan caps read live from `/users/me/plan`) |
+| `commandcode` | [Command Code](https://commandcode.ai/) | `GET https://api.commandcode.ai/alpha/billing/credits` plus `/alpha/whoami`, `/alpha/billing/subscriptions`, `/alpha/usage/summary` | No (percentages only) |
 
 > Cline's public documentation is at [Cline API](https://docs.cline.bot/api/overview).
+
+> Command Code's usage endpoints live under the CLI's internal `/alpha` surface, so they may change
+> without notice. Its **Go** plan does not spend its included credits on Provider API requests (API
+> calls need extra credits); GOAT / Pro / Max / Team include API usage.
 
 ## Requirements
 
 - [OpenCode](https://opencode.ai/v2/docs/) **v2.0.0 or newer**
-- An **OpenCode Go** or **ClinePass** subscription connected via `/connect`
+- An **OpenCode Go**, **ClinePass** or **Command Code** subscription connected via `/connect`
 - Network access to the matching usage endpoint (see the table above)
 
 ## Install
@@ -93,7 +98,7 @@ the network directly, and they stay active even when the CLI is connected to a r
 
 ## Usage
 
-- Select any model from `opencode-go` or `cline-pass` and the matching block appears in the sidebar.
+- Select any model from `opencode-go`, `cline-pass` or `commandcode` and the matching block appears in the sidebar.
 - **Click the title row** to collapse/expand, or search **Toggle usage panel** in the command palette.
 - Switch to another provider and the block disappears.
 
@@ -117,11 +122,17 @@ In `setup()` the plugin does three things:
    polls every 30 seconds and ticks the countdown every second.
 
 Key resolution order: the `<PROVIDER>_API_KEY` environment variable →
-`context.client.credential.list()` → `~/.local/share/opencode/auth.json`. OpenCode v2 keeps login
+`context.client.credential.list()` → `~/.local/share/opencode/auth.json`. For Command Code the official
+`COMMAND_CODE_API_KEY` environment variable is accepted as well. OpenCode v2 keeps login
 credentials in the `credential` table of `opencode.db`; `auth.json` is the legacy path only.
 
 When the host exposes `GET /api/experimental/usage/limits`, OpenCode Go uses that payload directly
 and needs no key at all.
+
+Command Code is read from its alpha billing endpoints: the rolling 5-hour and weekly windows come from
+`/alpha/billing/credits`, the monthly percentage is derived from `/alpha/usage/summary` plus the remaining
+included credits, and the reset time from `/alpha/billing/subscriptions`. Org accounts pass the `orgId`
+returned by `/alpha/whoami`; identity and subscription metadata are cached for 6 hours.
 
 ## File layout
 
@@ -148,13 +159,14 @@ and needs no key at all.
 Verify the API and layout without starting the TUI (it reads your real local key):
 
 ```powershell
-node preview.mjs             # both sources
+node preview.mjs             # all sources
 node preview.mjs cline-pass  # a single source
+node preview.mjs commandcode # Command Code only
 ```
 
 ## Troubleshooting
 
-1. Make sure the current model belongs to `opencode-go` or `cline-pass`.
+1. Make sure the current model belongs to `opencode-go`, `cline-pass` or `commandcode`.
 2. When developing from a local directory, plugin files **hot reload on save**, but the bundle must be
    rebuilt first: run `npm run dev` to watch the source and update `dist/tui.js`. The host loads that
    artifact, not `tui.tsx`.

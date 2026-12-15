@@ -8,7 +8,7 @@ An **OpenCode V2 TUI plugin** that shows the usage limits of the subscription be
 selected model (5-hour / weekly / monthly) in the right sidebar, using each provider's official
 usage endpoint.
 
-- Supported providers: `opencode-go`, `cline-pass`
+- Supported providers: `opencode-go`, `cline-pass`, `commandcode`
 - Shape: CLI/TUI plugin (`@opencode/plugin/tui`), Solid JSX source compiled to `dist/tui.js`
 - **The published entry is compiled.** OpenCode only applies its Solid Babel transform to plugin files
   outside `node_modules`; an npm-installed `.tsx` would be transpiled by Bun alone and fail to resolve
@@ -66,6 +66,7 @@ sources, `preview.mjs` and `scripts/` stay in the repository only.
 | ClinePass caps | Read live from `/users/me/plan` (`inferenceCapThreshold`); cached for 6h; never fails the usage fetch |
 | Cap unit | Caps and `costUsd` share a unit: **1 unit = 1e-8 USD** (`CLINE_CAP_UNIT_USD`), calibrated against live data |
 | OpenCode Go | Percentages only. The API reports percentages with no model context, and the official per-model dollar allowances change too often to hard-code: a stale table is worse than none, so this plugin deliberately ships no allowance data |
+| Command Code | Percentages only. 5h/weekly come from `/alpha/billing/credits`; monthly is derived from `/alpha/usage/summary` (`totalMonthlyCredits`) plus `credits.monthlyCredits`, reset from `/alpha/billing/subscriptions`; `orgId` from `/alpha/whoami`; identity + subscription cached 6h; no hard-coded plan-id table (tiers change too often and credits are not dollars on every plan) |
 | Limit overrides | `options.limits.<providerID>` is only a fallback for ClinePass when the plan read fails; OpenCode Go no longer takes dollar budgets |
 | Credentials | `extractKey` accepts one credential object or an array (multiple accounts); `keyFromCredentials` picks the active entry for a provider and falls back to the first match |
 | Transient failures | 429 / 5xx / network failures back off (double, capped at 5 min) and show `retry in Ns`; auth and shape errors do not |
@@ -86,6 +87,7 @@ npm run dev          # rebuild on save
 # Offline preview (real key, real endpoint, coloured output)
 node preview.mjs
 node preview.mjs cline-pass
+node preview.mjs commandcode
 
 # Config hot reload (local plugin edits may need a TUI restart)
 opencode service restart
@@ -137,8 +139,8 @@ no longer publish**; npm is retiring that path (target January 2027) in favour o
 - A TUI restart is only needed when the **module graph changes** (adding a new import to `tui.tsx` is fine —
   esbuild inlines it — but a change to the `external` list in `scripts/build.mjs` is not) or when a host
   API changes.
-- Reloading re-runs `setup()`, so it also refetches usage on every save; module-level caches (e.g.
-  the ClinePass cap cache) are cleared by a reload.
+- Reloading re-runs `setup()`, so it also refetches usage on every save; module-level caches (e.g. the
+  ClinePass cap cache and the Command Code metadata cache) are cleared by a reload.
 - When changing an API field or the provider list, update `PROVIDERS` in `core.ts` and both READMEs.
 - Every behaviour change must be recorded in **both** `CHANGELOG.md` and `CHANGELOG.zh-CN.md`, and the
   rebuilt `dist/tui.js` must be committed in the same change.

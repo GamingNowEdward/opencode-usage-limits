@@ -1,8 +1,8 @@
 {
   "name": "opencode-usage-limits",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "type": "module",
-  "description": "Show OpenCode Go and ClinePass subscription usage (5-hour / weekly / monthly) in the OpenCode TUI sidebar.",
+  "description": "Show OpenCode Go, ClinePass and Command Code subscription usage (5-hour / weekly / monthly) in the OpenCode TUI sidebar.",
   "license": "MIT",
   "author": "GamingNowEdward",
   "keywords": [
@@ -13,7 +13,9 @@
     "quota",
     "sidebar",
     "opencode-go",
-    "clinepass"
+    "clinepass",
+    "commandcode",
+    "command-code"
   ],
   "repository": {
     "type": "git",

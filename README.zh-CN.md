@@ -10,7 +10,7 @@
 [English](./README.md) · [简体中文](./README.zh-CN.md)
 
 一个 [OpenCode](https://opencode.ai/v2/docs/) **V2 TUI 插件**。当当前选中的模型属于
-**OpenCode Go** 或 **ClinePass** 时，右侧侧边栏会自动出现用量区块，展示三个滚动窗口的
+**OpenCode Go**、**ClinePass** 或 **Command Code** 时，右侧侧边栏会自动出现用量区块，展示三个滚动窗口的
 占用百分比、进度条与重置倒计时。
 
 ```text
@@ -30,10 +30,10 @@ Monthly                         60%
 
 ## 功能
 
-- **两个用量来源**：OpenCode Go、ClinePass，按当前模型自动切换。
+- **三个用量来源**：OpenCode Go、ClinePass、Command Code，按当前模型自动切换。
 - **三个窗口**：5 小时滚动 / 周 / 月，含百分比、进度条、重置倒计时。
 - **绿黄红提醒**：< 50% 绿、50–79% 黄、≥ 80% 红（阈值见 `core.ts`）。
-- **金额显示**：ClinePass 显示 `已用 / 限额`（限额从 `/users/me/plan` 实时读取，$10 / $25 / $50）；OpenCode Go **只显示百分比**——官方每模型额度调整频繁，不再内置金额表。
+- **金额显示**：ClinePass 显示 `已用 / 限额`（限额从 `/users/me/plan` 实时读取，$10 / $25 / $50）；OpenCode Go 与 Command Code **只显示百分比**——OpenCode Go 官方每模型额度调整频繁，Command Code 的 credits 在多个套餐上是 usage-value 单位而非美元。
 - **整体折叠**：点标题行收起，只留一行；状态持久化，重启保持。
 - **不打扰**：选中其他 provider 时**完全不渲染**，不占空间。
 - **限流退避**：遇 429 / 5xx / 网络失败自动指数退避（最长 5 分钟），并显示 `retry in Ns`。
@@ -47,13 +47,17 @@ Monthly                         60%
 | --- | --- | --- | --- |
 | `opencode-go` | [OpenCode Go](https://opencode.ai/zh/go) | `GET https://opencode.ai/zen/go/v1/usage` | 否（仅百分比） |
 | `cline-pass` | [ClinePass](https://docs.cline.bot/getting-started/clinepass) | `GET https://api.cline.bot/api/v1/users/me/plan/usage-limits` | 是（从 `/users/me/plan` 实时读取套餐上限） |
+| `commandcode` | [Command Code](https://commandcode.ai/) | `GET https://api.commandcode.ai/alpha/billing/credits`，配合 `/alpha/whoami`、`/alpha/billing/subscriptions`、`/alpha/usage/summary` | 否（仅百分比） |
 
 > Cline 的公开文档见 [Cline API](https://docs.cline.bot/api/overview)。
+
+> Command Code 的用量接口属于 CLI 内部的 `/alpha` 接口，可能随时变化。它的 **Go** 套餐额度不用于
+> Provider API 请求（API 调用需额外 credits）；GOAT / Pro / Max / Team 才包含 API 用量。
 
 ## 要求
 
 - [OpenCode](https://opencode.ai/v2/docs/) **v2.0.0 或更高版本**
-- 已通过 `/connect` 连接 **OpenCode Go** 或 **ClinePass** 订阅
+- 已通过 `/connect` 连接 **OpenCode Go**、**ClinePass** 或 **Command Code** 订阅
 - 能访问对应用量接口的网络环境（端点见上方数据源表）
 
 ## 安装
@@ -88,7 +92,7 @@ CLI 插件在本地 TUI 进程内运行，因此可以调用 OpenCode 的凭据 
 
 ## 使用
 
-- 选中 `opencode-go` 或 `cline-pass` 的任意模型，侧边栏即出现对应区块。
+- 选中 `opencode-go`、`cline-pass` 或 `commandcode` 的任意模型，侧边栏即出现对应区块。
 - **点击标题行**折叠 / 展开，或在命令面板搜索 **Toggle usage panel**。
 - 切换到其他 provider 时区块自动消失。
 
@@ -111,11 +115,15 @@ CLI 插件在本地 TUI 进程内运行，因此可以调用 OpenCode 的凭据 
    权威来源），带 `Authorization: Bearer` 请求用量接口，30 秒轮询一次，1 秒刷新倒计时。
 
 密钥解析顺序：环境变量 `<PROVIDER>_API_KEY` → `context.client.credential.list()` →
-`~/.local/share/opencode/auth.json`。OpenCode v2 把登录凭据存在 `opencode.db` 的 `credential`
-表中，`auth.json` 只是旧版兼容路径。
+`~/.local/share/opencode/auth.json`。Command Code 同时接受官方的 `COMMAND_CODE_API_KEY` 环境变量。
+OpenCode v2 把登录凭据存在 `opencode.db` 的 `credential` 表中，`auth.json` 只是旧版兼容路径。
 
 若宿主版本提供 `GET /api/experimental/usage/limits`，OpenCode Go 会直接使用该接口返回的用量，
 完全不需要密钥。
+
+Command Code 读取其 alpha 计费接口：5 小时与周滚动窗口来自 `/alpha/billing/credits`，月度百分比由
+`/alpha/usage/summary` 加剩余套餐 credits 推导，重置时间来自 `/alpha/billing/subscriptions`。组织账号
+会带上 `/alpha/whoami` 返回的 `orgId`；身份与订阅元数据缓存 6 小时。
 
 ## 文件结构
 
@@ -141,13 +149,14 @@ CLI 插件在本地 TUI 进程内运行，因此可以调用 OpenCode 的凭据 
 无需启动 TUI 即可验证接口与排版（会读取你本机的真实密钥）：
 
 ```powershell
-node preview.mjs             # 两个来源
+node preview.mjs             # 全部来源
 node preview.mjs cline-pass  # 只预览一个
+node preview.mjs commandcode # 只预览 Command Code
 ```
 
 ## 排障
 
-1. 确认当前模型属于 `opencode-go` 或 `cline-pass`。
+1. 确认当前模型属于 `opencode-go`、`cline-pass` 或 `commandcode`。
 2. 从本地目录开发时，插件文件**保存即热重载**，但需要先重建产物：`npm run dev` 监听源码并更新
    `dist/tui.js`；宿主加载的是该产物，不是 `tui.tsx`。
 3. 查看日志：`~/.local/share/opencode/log/opencode.log`，筛 `role=cli` 与 `plugin`。

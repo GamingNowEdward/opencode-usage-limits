@@ -46,6 +46,14 @@ export const PROVIDERS: Record<string, ProviderConfig> = {
     path: "/users/me/plan/usage-limits",
     planPath: "/users/me/plan",
   },
+  commandcode: {
+    id: "commandcode",
+    title: "Command Code",
+    baseUrl: "https://api.commandcode.ai",
+    // Multi-endpoint alpha API; fetchCommandCodeUsage() calls whoami, credits,
+    // subscriptions and usage/summary. path is only the primary endpoint.
+    path: "/alpha/billing/credits",
+  },
 }
 
 const WINDOW_LABEL: Record<WindowKind, string> = {
@@ -121,6 +129,11 @@ export function keyFromCredentials(entries: unknown, providerID: string): string
 /** Reads a provider key through the host's OpenCode client. */
 export type KeyResolver = (providerID: string) => Promise<string | undefined>
 
+/** Provider-specific env var names checked after the generic `<PROVIDER>_API_KEY`. */
+const ENV_ALIASES: Record<string, string[]> = {
+  commandcode: ["COMMAND_CODE_API_KEY"],
+}
+
 /**
  * Resolve the provider API key from the env, the host credential store, or
  * `auth.json`. The host store comes first because OpenCode v2 keeps credentials
@@ -129,8 +142,10 @@ export type KeyResolver = (providerID: string) => Promise<string | undefined>
  */
 export async function resolveKey(providerID: string, fromHost?: KeyResolver): Promise<string | undefined> {
   const envName = `${providerID.toUpperCase().replace(/-/g, "_")}_API_KEY`
-  const fromEnv = process.env[envName]
-  if (fromEnv) return fromEnv
+  for (const name of [envName, ...(ENV_ALIASES[providerID] ?? [])]) {
+    const fromEnv = process.env[name]
+    if (fromEnv) return fromEnv
+  }
 
   if (fromHost) {
     try {
@@ -158,9 +173,13 @@ export async function resolveKey(providerID: string, fromHost?: KeyResolver): Pr
 // ---- API fetching -------------------------------------------------------
 
 function toMs(value: unknown): number | null {
-  // Provider endpoints return ISO strings; OpenCode's own usage API returns
-  // epoch milliseconds.
-  if (typeof value === "number") return Number.isFinite(value) ? value : null
+  // Provider endpoints return ISO strings or epoch timestamps. OpenCode's own
+  // usage API returns milliseconds; some Command Code fields have been seen in
+  // seconds, so anything below 1e12 is treated as epoch seconds.
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null
+    return value > 0 && value < 1e12 ? value * 1000 : value
+  }
   if (typeof value !== "string") return null
   const ms = new Date(value).getTime()
   return Number.isFinite(ms) ? ms : null
@@ -260,6 +279,103 @@ export function isTransient(error: unknown): boolean {
   return status === 0 || status === 429 || (status >= 500 && status < 600)
 }
 
+// ---- Command Code -------------------------------------------------------
+
+/** Parse a finite number from a JSON number or numeric string. */
+function num(value: unknown): number | undefined {
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value)
+    return Number.isFinite(n) ? n : undefined
+  }
+  return undefined
+}
+
+/** Query suffix for org accounts; personal keys must not send an empty orgId. */
+function orgQuery(orgId: string | undefined): string {
+  return orgId ? `?orgId=${encodeURIComponent(orgId)}` : ""
+}
+
+const COMMAND_CODE_META_TTL_MS = 6 * 60 * 60 * 1000
+const commandCodeMetaCache = new Map<string, { at: number; orgId?: string; periodEnd: number | null }>()
+
+/**
+ * Identity and billing period change rarely, so they are cached. The
+ * subscription read only supplies the monthly reset time; if it fails the
+ * cached value (if any) stays in use and the next poll retries.
+ */
+async function fetchCommandCodeMeta(
+  config: ProviderConfig,
+  key: string,
+  timeoutMs: number,
+): Promise<{ orgId?: string; periodEnd: number | null }> {
+  const now = Date.now()
+  const cached = commandCodeMetaCache.get(config.id)
+  const stillCurrent =
+    cached && now - cached.at < COMMAND_CODE_META_TTL_MS && !(cached.periodEnd != null && cached.periodEnd <= now)
+  if (stillCurrent) return { orgId: cached.orgId, periodEnd: cached.periodEnd }
+
+  const base = config.baseUrl.replace(/\/$/, "")
+  const whoami = await readJson(`${base}/alpha/whoami?limits=1`, key, timeoutMs)
+  const rawOrgId = whoami?.org?.id
+  const orgId = typeof rawOrgId === "string" && rawOrgId.length > 0 ? rawOrgId : undefined
+  let periodEnd = cached && cached.orgId === orgId ? cached.periodEnd : null
+  try {
+    const subs = await readJson(`${base}/alpha/billing/subscriptions${orgQuery(orgId)}`, key, timeoutMs)
+    periodEnd = toMs(subs?.data?.currentPeriodEnd)
+    commandCodeMetaCache.set(config.id, { at: Date.now(), orgId, periodEnd })
+  } catch {
+    // Subscriptions only provide the monthly reset time.
+  }
+  return { orgId, periodEnd }
+}
+
+/**
+ * Command Code's CLI billing API reports the rolling 5-hour and weekly windows
+ * directly as used/cap credits. The monthly pool only reports what is left
+ * (`credits.monthlyCredits`); adding the billing-period spend from
+ * `/alpha/usage/summary` reconstructs the pool without a plan-id table that
+ * goes stale whenever tiers change. Credits are not dollars on every plan, so
+ * these windows carry no `limit` and render percentages only.
+ */
+async function fetchCommandCodeUsage(config: ProviderConfig, key: string, timeoutMs: number): Promise<UsageWindow[]> {
+  const base = config.baseUrl.replace(/\/$/, "")
+  const meta = await fetchCommandCodeMeta(config, key, timeoutMs)
+  const query = orgQuery(meta.orgId)
+  const [credits, summary] = await Promise.all([
+    readJson(`${base}/alpha/billing/credits${query}`, key, timeoutMs),
+    // The summary only feeds the monthly percentage; a failure degrades to
+    // the five-hour + weekly windows instead of failing the whole reading.
+    readJson(`${base}/alpha/usage/summary${query}`, key, timeoutMs).catch(() => undefined),
+  ])
+
+  const windows: UsageWindow[] = []
+  const windowLimits = credits?.windowLimits
+  for (const [kind, field] of [
+    ["hour5", "fiveHour"],
+    ["weekly", "weekly"],
+  ] as const) {
+    const source = windowLimits?.[field]
+    if (!source) continue
+    const used = num(source.used)
+    const cap = num(source.cap)
+    if (used === undefined || cap === undefined || cap <= 0) continue
+    windows.push(
+      buildWindow(kind, (used / cap) * 100, toMs(source.resetAt), undefined, source.exceeded === true ? "limited" : "ok"),
+    )
+  }
+
+  const remaining = num(credits?.credits?.monthlyCredits)
+  const spent = num(summary?.totalMonthlyCredits)
+  if (remaining !== undefined && spent !== undefined) {
+    const total = remaining + spent
+    if (total > 0) windows.push(buildWindow("monthly", (spent / total) * 100, meta.periodEnd, undefined, "ok"))
+  }
+
+  if (windows.length === 0) throw new Error("no usage windows for this account")
+  return windows
+}
+
 /**
  * Fetch the three usage windows for a provider.
  *
@@ -267,8 +383,12 @@ export function isTransient(error: unknown): boolean {
  * pricing page are reference information and are never converted into "spend".
  * ClinePass reports percentages plus a plan document whose caps ARE real
  * dollars, so its windows carry a limit and the panel can show used / limit.
+ * Command Code also renders percentages only, because its credits are not
+ * dollars on every plan.
  */
 export async function fetchUsage(config: ProviderConfig, key: string, timeoutMs = 10000): Promise<UsageWindow[]> {
+  if (config.id === "commandcode") return fetchCommandCodeUsage(config, key, timeoutMs)
+
   const url = config.baseUrl.replace(/\/$/, "") + config.path
   const data = await readJson(url, key, timeoutMs)
 
